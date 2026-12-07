@@ -1,5 +1,6 @@
 import { writable, get, type Readable } from 'svelte/store';
 import { isPresetId, PRESETS } from '../audio/presets';
+import { SHORT_AXIS_IDS } from '../mapping/shortAxis';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_TONE,
@@ -21,7 +22,14 @@ function load(): Settings {
     // A blob with only the preset id needs its tone fields hydrated from that
     // preset, or a saved Bell would load warm's cutoff and morph.
     const storedTone = isPresetId(parsed.preset) ? PRESETS[parsed.preset].values : DEFAULT_TONE;
-    return { ...DEFAULT_SETTINGS, ...storedTone, ...parsed };
+    // Snap strength used to be an axis option. A stored blob may still name it,
+    // so fall back to the default axis rather than handing resolveAxes an
+    // unknown target.
+    const shortAxis =
+      parsed.shortAxis && (SHORT_AXIS_IDS as readonly string[]).includes(parsed.shortAxis)
+        ? parsed.shortAxis
+        : DEFAULT_SETTINGS.shortAxis;
+    return { ...DEFAULT_SETTINGS, ...storedTone, ...parsed, shortAxis };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

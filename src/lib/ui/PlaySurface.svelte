@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { Player, type ActiveTouch, type SurfaceGeometry } from '../input/player';
   import { MicListener } from '../input/mic';
-  import { scaleLines } from '../mapping/scaleLines';
+  import { scaleLines, snapBands } from '../mapping/scaleLines';
   import { midiToPosition, midiToNoteName } from '../mapping/pitch';
   import type { ScaleSpec } from '../mapping/scales';
   import type { Settings } from '../state/schema';
@@ -78,6 +78,13 @@
       : { baseMidi: settings.baseMidi, octaveSpan: settings.octaveSpan },
   );
 
+  /**
+   * The pitch class drawn as the tonic. A song brings its own key, which is
+   * independent of the range's lowest note, so its home note gets the strong
+   * marks instead of whatever happens to sit at the bottom of the surface.
+   */
+  const activeTonic = $derived(song ? song.tonic : null);
+
   function measure(): void {
     const rect = container.getBoundingClientRect();
     const longIsVertical = rect.height >= rect.width;
@@ -121,7 +128,44 @@
     // Scale guide lines: one per step of the current scale, so the player can
     // see where the notes are. Opacity 0 hides them entirely.
     if (settings.scaleLines > 0.01) {
-      const lines = scaleLines(activeRange, activeScale);
+      const lines = scaleLines(activeRange, activeScale, activeTonic);
+
+      // Snap bands: a fading halo around each fret showing how far the finger
+      // is pulled onto that note. The width is the locked region itself, so the
+      // band grows with snap strength and meets its neighbours at full snap.
+      const bands = snapBands(lines, activeRange, settings.snapStrength);
+      const bandAlpha = 0.22 * settings.scaleLines;
+      const extent = vertical ? height : width;
+      for (const band of bands) {
+        const above = band.upper * extent;
+        const below = band.lower * extent;
+        if (above + below <= 0) continue;
+
+        if (vertical) {
+          const py = (1 - band.pos) * height;
+          const top = py - above;
+          const bottom = py + below;
+          const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+          const peak = above / (above + below);
+          gradient.addColorStop(0, rgba(palette.accent, 0));
+          gradient.addColorStop(peak, rgba(palette.accent, bandAlpha));
+          gradient.addColorStop(1, rgba(palette.accent, 0));
+          ctx.fillStyle = gradient;
+          ctx.fillRect(0, top, width, bottom - top);
+        } else {
+          const px = (1 - band.pos) * width;
+          const left = px - above;
+          const right = px + below;
+          const gradient = ctx.createLinearGradient(left, 0, right, 0);
+          const peak = above / (above + below);
+          gradient.addColorStop(0, rgba(palette.accent, 0));
+          gradient.addColorStop(peak, rgba(palette.accent, bandAlpha));
+          gradient.addColorStop(1, rgba(palette.accent, 0));
+          ctx.fillStyle = gradient;
+          ctx.fillRect(left, 0, right - left, height);
+        }
+      }
+
       ctx.lineWidth = 1 * dpr;
       for (const line of lines) {
         const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);

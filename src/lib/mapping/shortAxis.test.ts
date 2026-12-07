@@ -129,6 +129,7 @@ describe('axisValueForPosition', () => {
 describe('short-axis target list', () => {
   it('keeps setup-only sliders out of the axis choices', () => {
     expect(SHORT_AXIS_IDS).not.toContain('masterVolume');
+    expect(SHORT_AXIS_IDS).not.toContain('snapStrength');
     for (const id of SETUP_SLIDER_IDS) {
       expect(SHORT_AXIS_IDS as string[]).not.toContain(id);
     }

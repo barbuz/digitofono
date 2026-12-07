@@ -12,6 +12,7 @@
     RELEASE_MAX,
     RELEASE_MIN,
     SETUP_TARGETS,
+    SHORT_AXIS_IDS,
     SHORT_AXIS_LABELS,
     timbreHzForPosition,
     type SetupSliderId,
@@ -59,6 +60,18 @@
   let presetName = $state('');
   let saveStatus: string | null = $state(null);
   let openTip = $state<string | null>(null);
+
+  type SectionId = 'tone' | 'envelope' | 'performance' | 'wave';
+  const openSections = $state<Record<SectionId, boolean>>({
+    tone: false,
+    envelope: false,
+    performance: false,
+    wave: false,
+  });
+
+  function toggleSection(id: SectionId): void {
+    openSections[id] = !openSections[id];
+  }
 
   const selectedPresetId = $derived(
     settings.preset === 'custom' ||
@@ -229,6 +242,30 @@
   </label>
 {/snippet}
 
+{#snippet sectionToggle(id: SectionId, title: string)}
+  <button
+    type="button"
+    class="section-toggle"
+    aria-expanded={openSections[id]}
+    aria-controls={`section-${id}`}
+    onclick={() => toggleSection(id)}
+  >
+    <span>{title}</span>
+    <svg
+      class:open={openSections[id]}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 9l6 6 6-6" />
+    </svg>
+  </button>
+{/snippet}
+
 {#snippet sliderRow(
   id: ShortAxisId,
   value: number,
@@ -307,6 +344,19 @@
       <span>Theme</span>
       <ThemeToggle />
     </div>
+
+    <label>
+      Touch axis
+      <select
+        value={settings.shortAxis}
+        onchange={(e) => updateSettings({ shortAxis: e.currentTarget.value as ShortAxisId })}
+      >
+        {#each SHORT_AXIS_IDS as id}
+          <option value={id}>{SHORT_AXIS_LABELS[id]}</option>
+        {/each}
+      </select>
+      <span class="hint">the variable the short side of the screen controls</span>
+    </label>
 
     <label>
       Preset
@@ -458,174 +508,192 @@
       `Scale lines: ${Math.round(settings.scaleLines * 100)}%`,
     )}
 
-    <h3>Tone</h3>
-
-    <div class="tone-row" class:active={settings.shortAxis === 'harmony'}>
-      <div class="tone-head">
-        <div class="tone-title">
-          <span>{AXIS_TARGETS.harmony.label}</span>
-          {@render infoButton('harmony', AXIS_TARGETS.harmony.label)}
-        </div>
-        {@render axisPicker('harmony')}
-      </div>
-      {@render tooltip('harmony', AXIS_TARGETS.harmony.description)}
-      <input
-        type="range"
-        min={AXIS_TARGETS.harmony.min}
-        max={AXIS_TARGETS.harmony.max}
-        step={AXIS_TARGETS.harmony.step}
-        value={settings.harmony}
-        aria-label={AXIS_TARGETS.harmony.label}
-        disabled={settings.shortAxis === 'harmony'}
-        oninput={(e) => setTone('harmony', Number(e.currentTarget.value))}
-      />
-      <span class="hint">
-        {settings.harmony === 0 ? 'off' : `${Math.round(settings.harmony * 100)}% chord`}
-        {#if settings.shortAxis === 'harmony'} · touch controls this{/if}
-      </span>
-      <label>
-        <span class="tone-title">
-          Harmony voicing
-          {@render infoButton('harmonyVoicing', 'Harmony voicing')}
-        </span>
-        {@render tooltip(
-          'harmonyVoicing',
-          'Diatonic snaps intervals to the current scale; major uses the intervals verbatim; octaves spreads octaves around the root.',
-        )}
-        <select
-          value={settings.harmonyVoicing}
-          onchange={(e) =>
-            updateSettings({ harmonyVoicing: (e.currentTarget.value as HarmonyVoicing) })}
-        >
-          {#each HARMONY_VOICING_IDS as id}
-            <option value={id}>{HARMONY_VOICING_LABELS[id]}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-
-    {@render sliderRow(
-      'timbre',
-      settings.timbre,
-      (e) => setTone('timbre', Number(e.currentTarget.value)),
-      `${Math.round(timbreHzForPosition(settings.timbre))} Hz`,
-    )}
-
-    {@render sliderRow(
-      'volume',
-      settings.voiceLevel,
-      (e) => setTone('voiceLevel', Number(e.currentTarget.value)),
-      `${Math.round(settings.voiceLevel * 100)}% · per-note level; saved with the preset`,
-    )}
-
-    {@render sliderRow(
-      'filterQ',
-      settings.filterQ,
-      (e) => setTone('filterQ', Number(e.currentTarget.value)),
-      `${settings.filterQ.toFixed(2)}`,
-    )}
-
-    <h3>Envelope</h3>
-
-    {@render sliderRow(
-      'attack',
-      timeToPos(settings.attack, ATTACK_MIN, ATTACK_MAX),
-      (e) => setTone('attack', posToTime(Number(e.currentTarget.value), ATTACK_MIN, ATTACK_MAX)),
-      `${settings.attack.toFixed(3)} s`,
-    )}
-
-    {@render sliderRow(
-      'decay',
-      timeToPos(settings.decay, DECAY_MIN, DECAY_MAX),
-      (e) => setTone('decay', posToTime(Number(e.currentTarget.value), DECAY_MIN, DECAY_MAX)),
-      `${settings.decay.toFixed(3)} s`,
-    )}
-
-    {@render sliderRow(
-      'sustain',
-      settings.sustain,
-      (e) => setTone('sustain', Number(e.currentTarget.value)),
-      `${Math.round(settings.sustain * 100)}%`,
-    )}
-
-    {@render sliderRow(
-      'release',
-      timeToPos(settings.release, RELEASE_MIN, RELEASE_MAX),
-      (e) => setTone('release', posToTime(Number(e.currentTarget.value), RELEASE_MIN, RELEASE_MAX)),
-      `${settings.release.toFixed(3)} s`,
-    )}
-
-    <h3>Performance</h3>
-
-    {@render sliderRow(
+    {@render setupSliderRow(
       'snapStrength',
       settings.snapStrength,
-      handleNumber('snapStrength'),
-      `${settings.snapStrength.toFixed(2)} · 0 = free glide; higher corrects small errors, still free between notes`,
+      `Snap strength: ${settings.snapStrength.toFixed(2)}`,
     )}
 
-    {@render sliderRow(
-      'reverb',
-      settings.reverbAmount,
-      handleNumber('reverbAmount'),
-      `${Math.round(settings.reverbAmount * 100)}%`,
-    )}
+    {@render sectionToggle('tone', 'Tone')}
+    {#if openSections.tone}
+      <div class="section" id="section-tone">
+        <div class="tone-row" class:active={settings.shortAxis === 'harmony'}>
+          <div class="tone-head">
+            <div class="tone-title">
+              <span>{AXIS_TARGETS.harmony.label}</span>
+              {@render infoButton('harmony', AXIS_TARGETS.harmony.label)}
+            </div>
+            {@render axisPicker('harmony')}
+          </div>
+          {@render tooltip('harmony', AXIS_TARGETS.harmony.description)}
+          <input
+            type="range"
+            min={AXIS_TARGETS.harmony.min}
+            max={AXIS_TARGETS.harmony.max}
+            step={AXIS_TARGETS.harmony.step}
+            value={settings.harmony}
+            aria-label={AXIS_TARGETS.harmony.label}
+            disabled={settings.shortAxis === 'harmony'}
+            oninput={(e) => setTone('harmony', Number(e.currentTarget.value))}
+          />
+          <span class="hint">
+            {settings.harmony === 0 ? 'off' : `${Math.round(settings.harmony * 100)}% chord`}
+            {#if settings.shortAxis === 'harmony'} · touch controls this{/if}
+          </span>
+          <label>
+            <span class="tone-title">
+              Harmony voicing
+              {@render infoButton('harmonyVoicing', 'Harmony voicing')}
+            </span>
+            {@render tooltip(
+              'harmonyVoicing',
+              'Diatonic snaps intervals to the current scale; major uses the intervals verbatim; octaves spreads octaves around the root.',
+            )}
+            <select
+              value={settings.harmonyVoicing}
+              onchange={(e) =>
+                updateSettings({ harmonyVoicing: (e.currentTarget.value as HarmonyVoicing) })}
+            >
+              {#each HARMONY_VOICING_IDS as id}
+                <option value={id}>{HARMONY_VOICING_LABELS[id]}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
 
-    {@render sliderRow(
-      'ensemble',
-      settings.ensemble,
-      handleNumber('ensemble'),
-      `${Math.round(settings.ensemble * 100)}% · detuned chorus; blurs the pitch`,
-    )}
+        {@render sliderRow(
+          'timbre',
+          settings.timbre,
+          (e) => setTone('timbre', Number(e.currentTarget.value)),
+          `${Math.round(timbreHzForPosition(settings.timbre))} Hz`,
+        )}
 
-    {@render sliderRow(
-      'vibrato',
-      settings.vibrato,
-      handleNumber('vibrato'),
-      `${Math.round(settings.vibrato * 100)}% · pitch movement; softens tuning errors`,
-    )}
+        {@render sliderRow(
+          'volume',
+          settings.voiceLevel,
+          (e) => setTone('voiceLevel', Number(e.currentTarget.value)),
+          `${Math.round(settings.voiceLevel * 100)}% · per-note level; saved with the preset`,
+        )}
 
-    <h3>Wave shape</h3>
+        {@render sliderRow(
+          'filterQ',
+          settings.filterQ,
+          (e) => setTone('filterQ', Number(e.currentTarget.value)),
+          `${settings.filterQ.toFixed(2)}`,
+        )}
 
-    <span class="hint">
-      Each note runs a dark and a bright oscillator. These sliders shape their
-      harmonic tables; Harmonic morph crossfades between them.
-    </span>
+      </div>
+    {/if}
 
-    {@render sliderRow(
-      'harmonicMorph',
-      settings.morph,
-      (e) => setTone('morph', Number(e.currentTarget.value)),
-      `${Math.round(settings.morph * 100)}% bright`,
-    )}
+    {@render sectionToggle('envelope', 'Envelope')}
+    {#if openSections.envelope}
+      <div class="section" id="section-envelope">
 
-    {@render sliderRow(
-      'darkTilt',
-      settings.darkTilt,
-      (e) => setTone('darkTilt', Number(e.currentTarget.value)),
-      `${settings.darkTilt.toFixed(2)} · higher rolls off the upper partials faster`,
-    )}
+        {@render sliderRow(
+          'attack',
+          timeToPos(settings.attack, ATTACK_MIN, ATTACK_MAX),
+          (e) => setTone('attack', posToTime(Number(e.currentTarget.value), ATTACK_MIN, ATTACK_MAX)),
+          `${settings.attack.toFixed(3)} s`,
+        )}
 
-    {@render sliderRow(
-      'darkEven',
-      settings.darkEven,
-      (e) => setTone('darkEven', Number(e.currentTarget.value)),
-      `${Math.round(settings.darkEven * 100)}% · 0 = hollow/odd-only, 100% = all partials`,
-    )}
+        {@render sliderRow(
+          'decay',
+          timeToPos(settings.decay, DECAY_MIN, DECAY_MAX),
+          (e) => setTone('decay', posToTime(Number(e.currentTarget.value), DECAY_MIN, DECAY_MAX)),
+          `${settings.decay.toFixed(3)} s`,
+        )}
 
-    {@render sliderRow(
-      'brightTilt',
-      settings.brightTilt,
-      (e) => setTone('brightTilt', Number(e.currentTarget.value)),
-      `${settings.brightTilt.toFixed(2)}`,
-    )}
+        {@render sliderRow(
+          'sustain',
+          settings.sustain,
+          (e) => setTone('sustain', Number(e.currentTarget.value)),
+          `${Math.round(settings.sustain * 100)}%`,
+        )}
 
-    {@render sliderRow(
-      'brightEven',
-      settings.brightEven,
-      (e) => setTone('brightEven', Number(e.currentTarget.value)),
-      `${Math.round(settings.brightEven * 100)}%`,
-    )}
+        {@render sliderRow(
+          'release',
+          timeToPos(settings.release, RELEASE_MIN, RELEASE_MAX),
+          (e) => setTone('release', posToTime(Number(e.currentTarget.value), RELEASE_MIN, RELEASE_MAX)),
+          `${settings.release.toFixed(3)} s`,
+        )}
+
+      </div>
+    {/if}
+
+    {@render sectionToggle('performance', 'Performance')}
+    {#if openSections.performance}
+      <div class="section" id="section-performance">
+
+        {@render sliderRow(
+          'reverb',
+          settings.reverbAmount,
+          handleNumber('reverbAmount'),
+          `${Math.round(settings.reverbAmount * 100)}%`,
+        )}
+
+        {@render sliderRow(
+          'ensemble',
+          settings.ensemble,
+          handleNumber('ensemble'),
+          `${Math.round(settings.ensemble * 100)}% · detuned chorus; blurs the pitch`,
+        )}
+
+        {@render sliderRow(
+          'vibrato',
+          settings.vibrato,
+          handleNumber('vibrato'),
+          `${Math.round(settings.vibrato * 100)}% · pitch movement; softens tuning errors`,
+        )}
+
+      </div>
+    {/if}
+
+    {@render sectionToggle('wave', 'Wave shape')}
+    {#if openSections.wave}
+      <div class="section" id="section-wave">
+
+        <span class="hint">
+          Each note runs a dark and a bright oscillator. These sliders shape their
+          harmonic tables; Harmonic morph crossfades between them.
+        </span>
+
+        {@render sliderRow(
+          'harmonicMorph',
+          settings.morph,
+          (e) => setTone('morph', Number(e.currentTarget.value)),
+          `${Math.round(settings.morph * 100)}% bright`,
+        )}
+
+        {@render sliderRow(
+          'darkTilt',
+          settings.darkTilt,
+          (e) => setTone('darkTilt', Number(e.currentTarget.value)),
+          `${settings.darkTilt.toFixed(2)} · higher rolls off the upper partials faster`,
+        )}
+
+        {@render sliderRow(
+          'darkEven',
+          settings.darkEven,
+          (e) => setTone('darkEven', Number(e.currentTarget.value)),
+          `${Math.round(settings.darkEven * 100)}% · 0 = hollow/odd-only, 100% = all partials`,
+        )}
+
+        {@render sliderRow(
+          'brightTilt',
+          settings.brightTilt,
+          (e) => setTone('brightTilt', Number(e.currentTarget.value)),
+          `${settings.brightTilt.toFixed(2)}`,
+        )}
+
+        {@render sliderRow(
+          'brightEven',
+          settings.brightEven,
+          (e) => setTone('brightEven', Number(e.currentTarget.value)),
+          `${Math.round(settings.brightEven * 100)}%`,
+        )}
+
+      </div>
+    {/if}
 
     <button class="reset" onclick={resetSettings}>Reset to defaults</button>
 
@@ -710,6 +778,47 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--muted);
+  }
+
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 0.35rem 0 -0.25rem;
+    padding: 0.2rem 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 0.66rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-align: left;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color var(--dur-fast) var(--ease);
+  }
+
+  .section-toggle:hover,
+  .section-toggle:focus-visible {
+    color: var(--text);
+  }
+
+  .section-toggle svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    transition: transform var(--dur-fast) var(--ease);
+  }
+
+  .section-toggle svg.open {
+    transform: rotate(180deg);
+  }
+
+  .section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
   }
 
   .close {

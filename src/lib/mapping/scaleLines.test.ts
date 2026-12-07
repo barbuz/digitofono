@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scaleLines } from './scaleLines';
+import { scaleLines, snapBands } from './scaleLines';
 import { positionToMidi, type PitchRange } from './pitch';
 import { isInScale } from './scales';
 
@@ -99,5 +99,45 @@ describe('scaleLines with a learned song scale', () => {
         10,
       );
     }
+  });
+
+  it('marks the song tonic instead of the range base note', () => {
+    // A major learned in a range that starts on F#: the strong marks must sit
+    // on A, not on the lowest note of the board.
+    const songRange: PitchRange = { baseMidi: 54, octaveSpan: 2.5 };
+    const lines = scaleLines(songRange, [9, 11, 1, 2, 4, 6, 8], 9);
+    const tonics = lines.filter((line) => line.isTonic).map((line) => line.midi);
+    expect(tonics).toEqual([57, 69, 81]);
+  });
+
+  it('falls back to the range base note when no tonic is known', () => {
+    const lines = scaleLines(range, 'major', null);
+    expect(lines.filter((line) => line.isTonic).map((line) => line.midi)).toEqual([
+      48, 60, 72, 84,
+    ]);
+  });
+});
+
+describe('snapBands', () => {
+  const lines = scaleLines({ baseMidi: 60, octaveSpan: 1 }, 'major');
+
+  it('has no bands when snapping is off', () => {
+    expect(snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 0)).toEqual([]);
+  });
+
+  it('grows the locked region with snap strength', () => {
+    const half = snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 0.5);
+    const full = snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 1);
+    for (let i = 0; i < half.length; i += 1) {
+      expect(full[i].lower).toBeCloseTo(half[i].lower * 2, 9);
+      expect(full[i].upper).toBeCloseTo(half[i].upper * 2, 9);
+    }
+  });
+
+  it('meets at the midpoint between notes at full strength', () => {
+    const full = snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 1);
+    // C4 to D4 is two semitones; each side covers one semitone at full snap.
+    expect(full[0].upper).toBeCloseTo(1 / 12, 9);
+    expect(full[1].lower).toBeCloseTo(1 / 12, 9);
   });
 });

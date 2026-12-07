@@ -79,6 +79,18 @@ describe('settings persistence', () => {
     expect(getSettings().listen).toBe(false);
   });
 
+  it('falls back to the default axis when a stored blob names a removed one', async () => {
+    // Snap strength used to be an axis option. An install that had it selected
+    // must load with a valid target instead of crashing on resolveAxes.
+    installStorage({
+      'digitofono.settings.v3': JSON.stringify({ version: 3, shortAxis: 'snapStrength' }),
+    });
+
+    const { getSettings } = await loadStore();
+    expect(getSettings().shortAxis).toBe('harmony');
+    expect(getSettings().snapStrength).toBe(0.2);
+  });
+
   it('hydrates tone values from the saved preset when tone fields are absent', async () => {
     // A blob that only knows the preset id must take its tone fields from that
     // preset, not from warm.
