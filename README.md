@@ -59,3 +59,7 @@ src/
 
 The audio engine and the mapping layer are plain TypeScript with no framework
 dependency; Svelte only renders the surface and the settings UI.
+
+## Licence
+
+MIT — see [LICENSE](LICENSE).
