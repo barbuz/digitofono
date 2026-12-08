@@ -62,4 +62,4 @@ dependency; Svelte only renders the surface and the settings UI.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The licence covers the code, not the app icon or the barbuz mark; see [NOTICE](NOTICE).
