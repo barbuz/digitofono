@@ -14,9 +14,9 @@ function load(): Settings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Settings;
+    const parsed = JSON.parse(raw) as Partial<Settings>;
     if (parsed.version !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS };
-    return parsed;
+    return { ...DEFAULT_SETTINGS, ...parsed };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

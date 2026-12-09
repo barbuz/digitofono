@@ -61,16 +61,18 @@ describe('user presets', () => {
     expect(get(userPresets)).toHaveLength(0);
   });
 
-  it('loads saved presets as-is', async () => {
-    const values = { ...DEFAULT_TONE, morph: 0.7 };
+  it('loads saved presets and fills missing tone fields from the defaults', async () => {
     installStorage({
-      [STORAGE_KEY]: JSON.stringify([{ id: 'user:abc', name: 'Saved', values }]),
+      [STORAGE_KEY]: JSON.stringify([
+        { id: 'user:abc', name: 'Old', values: { morph: 0.7 } },
+      ]),
     });
     const { userPresets } = await loadPresets();
 
     const [preset] = get(userPresets);
-    expect(preset.name).toBe('Saved');
-    expect(preset.values).toEqual(values);
+    expect(preset.name).toBe('Old');
+    expect(preset.values.morph).toBeCloseTo(0.7, 9);
+    expect(preset.values.attack).toBeCloseTo(DEFAULT_TONE.attack, 9);
   });
 
   it('ignores malformed storage', async () => {

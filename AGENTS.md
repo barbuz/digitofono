@@ -78,11 +78,12 @@ verified on a real device.
   and only rebuilt when setup, theme, song or surface size changes; keep per-frame
   work to the dynamic glows, ripples and mic marker. Do not reintroduce a fixed
   four-value union.
-- The settings loader only accepts a blob whose `version` matches
-  `SETTINGS_VERSION` and returns it as-is. It does not merge defaults, hydrate
-  tone fields, or repair removed axis ids. Any change to `DEFAULT_SETTINGS` or
-  the persisted `Settings` shape therefore needs a `SETTINGS_VERSION` bump; the
-  storage key derives from it, so a bump starts a clean key.
+- The settings loader accepts only a blob whose `version` matches
+  `SETTINGS_VERSION`, then merges it over `DEFAULT_SETTINGS` so missing fields
+  get defaults. It deliberately does not hydrate tone fields from the preset id
+  or repair removed enum values such as a stored `shortAxis: 'snapStrength'`.
+  Adding a new field therefore needs no version bump; changing an existing
+  default or removing/renaming a persisted field does.
 - The harmonizer (`mapping/harmony.ts`) is both a *short-axis option* and a stored
   tone value, not a separate mode: at `shortPos = 0` on the axis it sounds the
   bare note, and every harmony note starts
@@ -117,7 +118,7 @@ verified on a real device.
   `digitofono.userPresets.v1`, separate from the settings blob. They store a
   `ToneState` snapshot, never the short-axis assignment or global settings. Saving
   a name that already exists updates that preset instead of duplicating it. Saved
-  presets are read as-is; missing tone fields are not filled from defaults.
+  presets fill missing tone fields from `DEFAULT_TONE`.
 - The harmony graph is built whenever the harmony axis is selected, even at
   `shortPos = 0` where every level is silent, so it can fade in as the finger
   moves. It is also built off-axis when a fixed harmony amount is > 0. Checking

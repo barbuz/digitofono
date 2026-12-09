@@ -67,6 +67,17 @@ describe('settings persistence', () => {
     const { getSettings } = await loadStore();
     expect(getSettings()).toEqual({ ...DEFAULT_SETTINGS, ensemble: 0.1, volume: 0.42 });
   });
+
+  it('fills missing fields from the defaults', async () => {
+    installStorage({
+      'digitofono.settings.v4': JSON.stringify({ version: 4, shortAxis: 'harmony' }),
+    });
+
+    const { getSettings } = await loadStore();
+    expect(getSettings().shortAxis).toBe('harmony');
+    expect(getSettings().harmonyVoicing).toBe('diatonic');
+    expect(getSettings().listen).toBe(false);
+  });
 });
 
 describe('preset selection', () => {
