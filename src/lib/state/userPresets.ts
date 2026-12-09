@@ -1,5 +1,5 @@
 import { writable, get } from 'svelte/store';
-import { DEFAULT_TONE, type ToneState, type UserPreset, type UserPresetId } from './schema';
+import type { ToneState, UserPreset, UserPresetId } from './schema';
 
 const STORAGE_KEY = 'digitofono.userPresets.v1';
 
@@ -22,10 +22,7 @@ function load(): UserPreset[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isUserPreset).map((preset) => ({
-      ...preset,
-      values: { ...DEFAULT_TONE, ...preset.values },
-    }));
+    return parsed.filter(isUserPreset);
   } catch {
     return [];
   }

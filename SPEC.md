@@ -620,10 +620,11 @@ Pure-function coverage is where real bugs hide:
 - `params.ts`: stored values for non-axis parameters; the selected axis overrides
   only its own value; fixed harmony produces chord gains; filter, envelope, wave
   shape, pitch and global targets resolve from the axis.
-- Settings persistence: blobs that only carry a preset hydrate tone values from it;
-  editing a tone value sets the preset to `custom`; applying a preset copies every
-  tone value.
-- User presets: save, rename-by-name update, delete, and reload from storage.
+- Settings persistence: only a blob whose version matches `SETTINGS_VERSION` is
+  loaded, and it is read as-is; older blobs reset to defaults. Editing a tone
+  value sets the preset to `custom`; applying a preset copies every tone value.
+- User presets: save, rename-by-name update, delete, and reload from storage
+  as-is, without filling missing tone fields.
 
 ### 12.2 Manual device checklist (Phase 0+)
 
