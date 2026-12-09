@@ -1,6 +1,10 @@
 import type { HarmonyVoicing } from '../mapping/harmony';
 import type { ScaleId } from '../mapping/scales';
-import { timbrePositionForHz, type ShortAxisId } from '../mapping/shortAxis';
+import {
+  DEFAULT_SHORT_AXIS,
+  timbrePositionForHz,
+  type ShortAxisId,
+} from '../mapping/shortAxis';
 
 export type PresetId = 'warm' | 'hollow' | 'bell' | 'pad' | 'pluck';
 
@@ -110,7 +114,7 @@ export const DEFAULT_SETTINGS: Settings = {
   octaveSpan: 3,
   scale: 'chromatic',
   snapStrength: 1,
-  shortAxis: 'harmony',
+  shortAxis: DEFAULT_SHORT_AXIS,
   harmonyVoicing: 'diatonic',
   volume: 0.8,
   reverbAmount: 0.12,

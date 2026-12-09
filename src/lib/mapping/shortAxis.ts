@@ -77,6 +77,13 @@ export const SHORT_AXIS_IDS: ShortAxisId[] = [
   'vibrato',
 ];
 
+/** The axis used when a persisted id no longer names a target. */
+export const DEFAULT_SHORT_AXIS: ShortAxisId = 'harmony';
+
+export function isShortAxisId(value: unknown): value is ShortAxisId {
+  return typeof value === 'string' && (SHORT_AXIS_IDS as readonly string[]).includes(value);
+}
+
 export const FILTER_Q_MIN = 0.3;
 export const FILTER_Q_MAX = 3;
 export const TILT_MIN = 0.3;

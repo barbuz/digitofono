@@ -1,5 +1,5 @@
 import { writable, get, type Readable } from 'svelte/store';
-import { SHORT_AXIS_IDS } from '../mapping/shortAxis';
+import { DEFAULT_SHORT_AXIS, isShortAxisId } from '../mapping/shortAxis';
 import {
   DEFAULT_SETTINGS,
   SETTINGS_VERSION,
@@ -30,11 +30,9 @@ function readStored(key: string): Partial<Settings> | null {
 }
 
 function normalize(parsed: Partial<Settings>): Settings {
-  // The removed `snapStrength` axis is the one stale value that would hand
-  // resolveAxes an unknown target; everything else is filled by the defaults.
-  const shortAxis = (SHORT_AXIS_IDS as readonly string[]).includes(parsed.shortAxis ?? '')
-    ? (parsed.shortAxis as Settings['shortAxis'])
-    : DEFAULT_SETTINGS.shortAxis;
+  // A persisted axis id may name a target that no longer exists; fall back to
+  // the default so the UI and resolveAxes always have a real target.
+  const shortAxis = isShortAxisId(parsed.shortAxis) ? parsed.shortAxis : DEFAULT_SHORT_AXIS;
   return { ...DEFAULT_SETTINGS, ...parsed, version: SETTINGS_VERSION, shortAxis };
 }
 

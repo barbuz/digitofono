@@ -107,6 +107,15 @@ describe('settings persistence', () => {
     expect(getSettings().harmonyVoicing).toBe('diatonic');
     expect(getSettings().listen).toBe(false);
   });
+
+  it('falls back for any unknown axis id', async () => {
+    installStorage({
+      'digitofono.settings.v4': JSON.stringify({ version: 4, shortAxis: 'gone' }),
+    });
+
+    const { getSettings } = await loadStore();
+    expect(getSettings().shortAxis).toBe('harmony');
+  });
 });
 
 describe('preset selection', () => {

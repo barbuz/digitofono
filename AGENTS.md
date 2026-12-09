@@ -82,10 +82,10 @@ verified on a real device.
   `digitofono.settings.vN` key, merges it over `DEFAULT_SETTINGS` so missing
   fields get defaults, writes the result under the current key and removes the
   old one. It does not hydrate tone fields from the preset id. The only value it
-  repairs is `shortAxis`, because a v3 blob may name the removed `snapStrength`
-  axis and `resolveAxes` would not find a target. Adding a new field needs no
-  version bump; changing an existing default or removing/renaming a persisted
-  field does.
+  repairs is `shortAxis`: a persisted id that no longer names a target falls back
+  to `DEFAULT_SHORT_AXIS`, and `resolveAxes` applies the same fallback as a
+  safety net. Adding a new field needs no version bump; changing an existing
+  default or removing/renaming a persisted field does.
 - The harmonizer (`mapping/harmony.ts`) is both a *short-axis option* and a stored
   tone value, not a separate mode: at `shortPos = 0` on the axis it sounds the
   bare note, and every harmony note starts

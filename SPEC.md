@@ -622,9 +622,10 @@ Pure-function coverage is where real bugs hide:
   shape, pitch and global targets resolve from the axis.
 - Settings persistence: the current key is loaded, or the newest older version
   key is migrated, merged over the defaults so missing fields are filled, saved
-  under the current key and removed from the old one. Removed axis ids fall back
-  to the default; preset-only blobs are not hydrated. Editing a tone value sets
-  the preset to `custom`; applying a preset copies every tone value.
+  under the current key and removed from the old one. A persisted axis id that
+  no longer names a target falls back to `DEFAULT_SHORT_AXIS`; preset-only blobs
+  are not hydrated. Editing a tone value sets the preset to `custom`; applying a
+  preset copies every tone value.
 - User presets: save, rename-by-name update, delete, and reload from storage,
   filling missing tone fields from `DEFAULT_TONE`.
 
