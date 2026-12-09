@@ -1,4 +1,5 @@
 import { writable, get, type Readable } from 'svelte/store';
+import { SHORT_AXIS_IDS } from '../mapping/shortAxis';
 import {
   DEFAULT_SETTINGS,
   SETTINGS_VERSION,
@@ -7,33 +8,74 @@ import {
   type ToneState,
 } from './schema';
 
-const STORAGE_KEY = `digitofono.settings.v${SETTINGS_VERSION}`;
+const STORAGE_PREFIX = 'digitofono.settings.v';
+const STORAGE_KEY = `${STORAGE_PREFIX}${SETTINGS_VERSION}`;
 
-function load(): Settings {
-  if (typeof localStorage === 'undefined') return { ...DEFAULT_SETTINGS };
+interface LoadedSettings {
+  value: Settings;
+  /** Old key to remove once the migrated value is saved under the current key. */
+  migratedFrom?: string;
+}
+
+function readStored(key: string): Partial<Settings> | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
-    const parsed = JSON.parse(raw) as Partial<Settings>;
-    if (parsed.version !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...parsed };
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed as Partial<Settings>;
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return null;
   }
 }
 
-function persist(value: Settings): void {
-  if (typeof localStorage === 'undefined') return;
+function normalize(parsed: Partial<Settings>): Settings {
+  // The removed `snapStrength` axis is the one stale value that would hand
+  // resolveAxes an unknown target; everything else is filled by the defaults.
+  const shortAxis = (SHORT_AXIS_IDS as readonly string[]).includes(parsed.shortAxis ?? '')
+    ? (parsed.shortAxis as Settings['shortAxis'])
+    : DEFAULT_SETTINGS.shortAxis;
+  return { ...DEFAULT_SETTINGS, ...parsed, version: SETTINGS_VERSION, shortAxis };
+}
+
+function load(): LoadedSettings {
+  if (typeof localStorage === 'undefined') return { value: { ...DEFAULT_SETTINGS } };
+
+  const current = readStored(STORAGE_KEY);
+  if (current) return { value: normalize(current) };
+
+  for (let version = SETTINGS_VERSION - 1; version >= 1; version -= 1) {
+    const key = `${STORAGE_PREFIX}${version}`;
+    const old = readStored(key);
+    if (old) return { value: normalize(old), migratedFrom: key };
+  }
+
+  return { value: { ...DEFAULT_SETTINGS } };
+}
+
+function persist(value: Settings): boolean {
+  if (typeof localStorage === 'undefined') return false;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    return true;
   } catch {
     // Storage may be unavailable (private mode); playing still works.
+    return false;
   }
 }
 
 function createSettingsStore() {
-  const store = writable<Settings>(load());
-  store.subscribe(persist);
+  const loaded = load();
+  const store = writable<Settings>(loaded.value);
+  store.subscribe((value) => {
+    if (!persist(value) || !loaded.migratedFrom) return;
+    try {
+      localStorage.removeItem(loaded.migratedFrom);
+    } catch {
+      // The current blob is saved; leaving the old key is harmless.
+    }
+    loaded.migratedFrom = undefined;
+  });
   return store;
 }
 

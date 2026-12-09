@@ -78,12 +78,14 @@ verified on a real device.
   and only rebuilt when setup, theme, song or surface size changes; keep per-frame
   work to the dynamic glows, ripples and mic marker. Do not reintroduce a fixed
   four-value union.
-- The settings loader accepts only a blob whose `version` matches
-  `SETTINGS_VERSION`, then merges it over `DEFAULT_SETTINGS` so missing fields
-  get defaults. It deliberately does not hydrate tone fields from the preset id
-  or repair removed enum values such as a stored `shortAxis: 'snapStrength'`.
-  Adding a new field therefore needs no version bump; changing an existing
-  default or removing/renaming a persisted field does.
+- The settings loader reads the current key, or else the newest older
+  `digitofono.settings.vN` key, merges it over `DEFAULT_SETTINGS` so missing
+  fields get defaults, writes the result under the current key and removes the
+  old one. It does not hydrate tone fields from the preset id. The only value it
+  repairs is `shortAxis`, because a v3 blob may name the removed `snapStrength`
+  axis and `resolveAxes` would not find a target. Adding a new field needs no
+  version bump; changing an existing default or removing/renaming a persisted
+  field does.
 - The harmonizer (`mapping/harmony.ts`) is both a *short-axis option* and a stored
   tone value, not a separate mode: at `shortPos = 0` on the axis it sounds the
   bare note, and every harmony note starts

@@ -620,10 +620,11 @@ Pure-function coverage is where real bugs hide:
 - `params.ts`: stored values for non-axis parameters; the selected axis overrides
   only its own value; fixed harmony produces chord gains; filter, envelope, wave
   shape, pitch and global targets resolve from the axis.
-- Settings persistence: a blob whose version matches `SETTINGS_VERSION` is merged
-  over the defaults so missing fields are filled; preset-only blobs and removed
-  axis ids are not repaired. Editing a tone value sets the preset to `custom`;
-  applying a preset copies every tone value.
+- Settings persistence: the current key is loaded, or the newest older version
+  key is migrated, merged over the defaults so missing fields are filled, saved
+  under the current key and removed from the old one. Removed axis ids fall back
+  to the default; preset-only blobs are not hydrated. Editing a tone value sets
+  the preset to `custom`; applying a preset copies every tone value.
 - User presets: save, rename-by-name update, delete, and reload from storage,
   filling missing tone fields from `DEFAULT_TONE`.
 
