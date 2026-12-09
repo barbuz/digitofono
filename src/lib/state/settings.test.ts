@@ -30,15 +30,16 @@ describe('settings persistence', () => {
     installStorage({});
     const { getSettings } = await loadStore();
     expect(getSettings().ensemble).toBe(0.75);
+    expect(getSettings().snapStrength).toBe(1);
     expect(getSettings().preset).toBe('warm');
   });
 
   it('discards settings saved by an older version', async () => {
-    // A v2 blob with the old default axis; the version bump must ignore it so
-    // the new defaults actually reach a device that has played before.
+    // A v3 blob with the old default snap; the version bump must ignore it so
+    // the new default actually reaches a device that has played before.
     installStorage({
-      'digitofono.settings.v2': JSON.stringify({
-        version: 2,
+      'digitofono.settings.v3': JSON.stringify({
+        version: 3,
         shortAxis: 'timbre',
         ensemble: 0.3,
         snapStrength: 0.6,
@@ -49,27 +50,27 @@ describe('settings persistence', () => {
     const { getSettings } = await loadStore();
     expect(getSettings().shortAxis).toBe('harmony');
     expect(getSettings().ensemble).toBe(0.75);
-    expect(getSettings().snapStrength).toBe(0.2);
+    expect(getSettings().snapStrength).toBe(1);
     expect(getSettings().scaleLines).toBe(0.5);
   });
 
   it('keeps settings saved by the current version', async () => {
     installStorage({
-      'digitofono.settings.v3': JSON.stringify({ version: 3, ensemble: 0.1, volume: 0.42 }),
+      'digitofono.settings.v4': JSON.stringify({ version: 4, ensemble: 0.1, volume: 0.42 }),
     });
 
     const { getSettings } = await loadStore();
     expect(getSettings().ensemble).toBe(0.1);
     expect(getSettings().volume).toBe(0.42);
     // Untouched fields still come from the defaults.
-    expect(getSettings().snapStrength).toBe(0.2);
+    expect(getSettings().snapStrength).toBe(1);
   });
 
   it('fills in a newly added field from the defaults without a version bump', async () => {
     // A current-version blob that omits `harmonyVoicing`. The additive field
     // must fall back to the default via the merge.
     installStorage({
-      'digitofono.settings.v3': JSON.stringify({ version: 3, shortAxis: 'harmony' }),
+      'digitofono.settings.v4': JSON.stringify({ version: 4, shortAxis: 'harmony' }),
     });
 
     const { getSettings } = await loadStore();
@@ -83,19 +84,19 @@ describe('settings persistence', () => {
     // Snap strength used to be an axis option. An install that had it selected
     // must load with a valid target instead of crashing on resolveAxes.
     installStorage({
-      'digitofono.settings.v3': JSON.stringify({ version: 3, shortAxis: 'snapStrength' }),
+      'digitofono.settings.v4': JSON.stringify({ version: 4, shortAxis: 'snapStrength' }),
     });
 
     const { getSettings } = await loadStore();
     expect(getSettings().shortAxis).toBe('harmony');
-    expect(getSettings().snapStrength).toBe(0.2);
+    expect(getSettings().snapStrength).toBe(1);
   });
 
   it('hydrates tone values from the saved preset when tone fields are absent', async () => {
     // A blob that only knows the preset id must take its tone fields from that
     // preset, not from warm.
     installStorage({
-      'digitofono.settings.v3': JSON.stringify({ version: 3, preset: 'bell' }),
+      'digitofono.settings.v4': JSON.stringify({ version: 4, preset: 'bell' }),
     });
 
     const { getSettings } = await loadStore();

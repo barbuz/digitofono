@@ -52,7 +52,7 @@ verified on a real device.
   setup** and use `SETUP_TARGETS` for their label, extent, step, hint and
   tooltip. Global setup is the first panel section and holds scale, base note,
   song import, microphone listening and the setup sliders (octave span, master
-  volume, scale-line opacity and snap strength); Tone starts with Harmony, the
+  volume, fret-guide opacity and snap strength); Tone starts with Harmony, the
   default axis, and Wave shape is last. The four original ids (`timbre`,
   `harmonicMorph`, `harmony`, `volume`) are kept because they are persisted; the
   `volume` id means the per-note level (`voiceLevel`), not master volume.
@@ -61,7 +61,7 @@ verified on a real device.
   returns cached wave pairs and `Voice.setWaves` swaps them under a held note.
   Harmonic morph belongs in the Wave shape group because it is the crossfade
   between the dark and bright tables. Global targets (reverb, ensemble, vibrato)
-  are last-touch-wins. Snap strength, master volume, octave span and scale-line
+  are last-touch-wins. Snap strength, master volume, octave span and fret-guide
   opacity are setup parameters, not axis targets: keep them out of
   `SHORT_AXIS_IDS`, apply master volume from stored settings in
   `Player.applySettings`, read snap strength from stored settings on every touch,
@@ -71,12 +71,12 @@ verified on a real device.
   semi-transparent snap background; its width must stay tied to the lock radius
   in `positionToSnappedMidi`. Any snap strength replaces the centre fret lines
   with those bands, and tonic bands use a stronger shade so the key notes stay
-  bold. Only snap strength 0 draws the centre lines. At full snap the bands meet
-  and cover the surface, so `PlaySurface` also draws a soft line at each midpoint
-  between neighbouring frets to keep the zones distinct. The lane, snap bands and
-  guide lines are cached in an offscreen canvas and only rebuilt when setup,
-  theme, song or surface size changes; keep per-frame work to the dynamic glows,
-  ripples and mic marker. A stored
+  bold. Only snap strength 0 draws the centre lines. The default snap strength is
+  1, so a fresh install opens with the bands meeting; `PlaySurface` then draws a
+  soft line at each midpoint between neighbouring frets to keep the zones
+  distinct. The lane, snap bands and guide lines are cached in an offscreen canvas
+  and only rebuilt when setup, theme, song or surface size changes; keep per-frame
+  work to the dynamic glows, ripples and mic marker. A stored
   `shortAxis` that names a removed target (such as the old `snapStrength`
   option) is sanitised back to the default when settings load.
   Do not reintroduce a fixed four-value union.

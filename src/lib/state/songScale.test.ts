@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { get } from 'svelte/store';
 import { clearSongScale, getSongScale, setSongScale, songScale } from './songScale';
-import { DEFAULT_SETTINGS, SETTINGS_VERSION } from './schema';
+import { DEFAULT_SETTINGS } from './schema';
 import type { SongScale } from '../mapping/songScale';
 
 const song: SongScale = {
@@ -33,11 +33,10 @@ describe('songScale store', () => {
     expect(getSongScale()).toBeNull();
   });
 
-  it('stays out of the persisted settings, so the version need not move', () => {
+  it('stays out of the persisted settings, so it needs no version bump', () => {
     // A learned scale is a per-session experiment, not a preference: keeping it
-    // out of `Settings` is what lets this feature ship without a version bump
-    // that would wipe every existing install's settings.
+    // out of `Settings` means this feature never needs a version bump that would
+    // wipe every existing install's settings.
     expect('songScale' in DEFAULT_SETTINGS).toBe(false);
-    expect(SETTINGS_VERSION).toBe(3);
   });
 });

@@ -10,7 +10,7 @@ describe('default settings', () => {
 
   it('starts with the tuned ear defaults', () => {
     expect(DEFAULT_SETTINGS.ensemble).toBe(0.75);
-    expect(DEFAULT_SETTINGS.snapStrength).toBe(0.2);
+    expect(DEFAULT_SETTINGS.snapStrength).toBe(1);
     expect(DEFAULT_SETTINGS.scaleLines).toBe(0.5);
     expect(DEFAULT_SETTINGS.shortAxis).toBe('harmony');
   });

@@ -72,7 +72,7 @@ export interface Settings extends ToneState {
   ensemble: number;
   /** Depth of the global pitch vibrato, 0..1. */
   vibrato: number;
-  /** Opacity (0..1) of the guide lines drawn at each scale step; 0 hides them. */
+  /** Opacity (0..1) of the fret guides: snap bands, or centre lines at snap 0. */
   scaleLines: number;
   /**
    * Listen to the microphone and highlight the pitch being played around the
@@ -84,7 +84,7 @@ export interface Settings extends ToneState {
   preset: PresetSelection;
 }
 
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 
 /** The warm preset's values, which are also the fresh-install defaults. */
 export const DEFAULT_TONE: ToneState = {
@@ -109,7 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   baseMidi: 48,
   octaveSpan: 3,
   scale: 'chromatic',
-  snapStrength: 0.2,
+  snapStrength: 1,
   shortAxis: 'harmony',
   harmonyVoicing: 'diatonic',
   volume: 0.8,
