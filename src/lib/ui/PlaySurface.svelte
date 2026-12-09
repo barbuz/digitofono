@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { Player, type ActiveTouch, type SurfaceGeometry } from '../input/player';
   import { MicListener } from '../input/mic';
-  import { scaleLines, snapBands } from '../mapping/scaleLines';
+  import { scaleLines, snapBandAt, snapBands, type SnapBand } from '../mapping/scaleLines';
   import { midiToPosition, midiToNoteName } from '../mapping/pitch';
   import type { ScaleSpec } from '../mapping/scales';
   import type { Settings } from '../state/schema';
@@ -44,6 +44,8 @@
   let staticCanvas: HTMLCanvasElement | null = null;
   let staticCtx: CanvasRenderingContext2D | null = null;
   let staticDirty = true;
+  /** Snap bands from the last static draw, reused to tint the heard pitch. */
+  let guideBands: SnapBand[] = [];
 
   type Rgb = [number, number, number];
   let palette = {
@@ -134,10 +136,14 @@
       c.fillRect(0, height - laneThickness, width, laneThickness);
     }
 
-    if (settings.scaleLines <= 0.01) return;
+    if (settings.scaleLines <= 0.01) {
+      guideBands = [];
+      return;
+    }
 
     const lines = scaleLines(activeRange, activeScale, activeTonic);
     const bands = snapBands(lines, activeRange, settings.snapStrength);
+    guideBands = bands;
     if (bands.length > 0) {
       const extent = vertical ? height : width;
       const baseAlpha = 0.16 * settings.scaleLines;
@@ -218,28 +224,42 @@
     ctx.clearRect(0, 0, width, height);
     if (staticCanvas) ctx.drawImage(staticCanvas, 0, 0);
 
-    // Heard pitch: a brighter marker at the pitch coming from the microphone,
-    // using the same long-axis mapping as the guide lines so it lines up with
-    // the scale steps. Only drawn while a pitch is being detected.
+    // Heard pitch: when it lands inside a snap band, tint that band so the
+    // locked note reads as a highlight. Between bands, fall back to the line.
     if (heardMidi !== null) {
       const pos = midiToPosition(heardMidi, activeRange);
       const inside = pos > 0 && pos < 1;
-      ctx.save();
-      ctx.lineWidth = 2.5 * dpr;
-      ctx.strokeStyle = rgba(palette.warning, inside ? 0.9 : 0.45);
-      ctx.setLineDash(inside ? [] : [6 * dpr, 6 * dpr]);
-      ctx.beginPath();
-      if (vertical) {
-        const py = (1 - pos) * height;
-        ctx.moveTo(0, py);
-        ctx.lineTo(width, py);
+      const band = inside ? snapBandAt(guideBands, pos) : null;
+      if (band) {
+        const extent = vertical ? height : width;
+        const above = band.upper * extent;
+        const below = band.lower * extent;
+        ctx.fillStyle = rgba(palette.warning, band.isTonic ? 0.62 : 0.46);
+        if (vertical) {
+          const py = (1 - band.pos) * height;
+          ctx.fillRect(0, py - above, width, above + below);
+        } else {
+          const px = (1 - band.pos) * width;
+          ctx.fillRect(px - above, 0, above + below, height);
+        }
       } else {
-        const px = (1 - pos) * width;
-        ctx.moveTo(px, 0);
-        ctx.lineTo(px, height);
+        ctx.save();
+        ctx.lineWidth = 2.5 * dpr;
+        ctx.strokeStyle = rgba(palette.warning, inside ? 0.9 : 0.45);
+        ctx.setLineDash(inside ? [] : [6 * dpr, 6 * dpr]);
+        ctx.beginPath();
+        if (vertical) {
+          const py = (1 - pos) * height;
+          ctx.moveTo(0, py);
+          ctx.lineTo(width, py);
+        } else {
+          const px = (1 - pos) * width;
+          ctx.moveTo(px, 0);
+          ctx.lineTo(px, height);
+        }
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.restore();
     }
 
     // Active glow: a soft radial following each held finger.

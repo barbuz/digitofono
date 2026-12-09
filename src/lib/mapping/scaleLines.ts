@@ -91,3 +91,22 @@ export function snapBands(
     };
   });
 }
+
+/**
+ * The snap band containing `pos`, or null when the position falls between
+ * bands. At full snap adjacent bands meet, so an exact midpoint matches both;
+ * the nearest centre wins to keep the choice stable.
+ */
+export function snapBandAt(bands: readonly SnapBand[], pos: number): SnapBand | null {
+  let nearest: SnapBand | null = null;
+  let nearestDistance = Infinity;
+  for (const band of bands) {
+    if (pos < band.pos - band.lower || pos > band.pos + band.upper) continue;
+    const distance = Math.abs(pos - band.pos);
+    if (distance < nearestDistance) {
+      nearest = band;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}

@@ -448,11 +448,12 @@ surface stays "near blank"; the instrument is heard, not read.
   stronger than the other degrees. Placement reuses the pitch mapping, so a line
   sits exactly where that note sounds.
 - **Heard pitch (optional):** when `listen` is on, the microphone is analysed and
-  the pitch of music playing around the instrument is marked with a brighter line
-  on the long axis, plus a small note-name label. Off by default (it needs a
-  permission prompt, so it is never part of the first-gesture path). Detection is
-  monophonic (McLeod NSDF); the stream is analysed on-device and never recorded or
-  routed to the speakers.
+  the pitch of music playing around the instrument is marked on the long axis,
+  plus a small note-name label. Inside a snap band the band itself is tinted with
+  the warning colour; between bands a brighter line is drawn. Off by default (it
+  needs a permission prompt, so it is never part of the first-gesture path).
+  Detection is monophonic (McLeod NSDF); the stream is analysed on-device and
+  never recorded or routed to the speakers.
 - Respect `prefers-reduced-motion`: disable expanding ripples, keep a static glow.
 
 ---
