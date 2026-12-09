@@ -140,4 +140,9 @@ describe('snapBands', () => {
     expect(full[0].upper).toBeCloseTo(1 / 12, 9);
     expect(full[1].lower).toBeCloseTo(1 / 12, 9);
   });
+
+  it('keeps the tonic flag so tonic bands can be drawn stronger', () => {
+    const full = snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 1);
+    expect(full.map((band) => band.isTonic)).toEqual(lines.map((line) => line.isTonic));
+  });
 });

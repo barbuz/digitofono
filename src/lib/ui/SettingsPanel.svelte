@@ -505,7 +505,7 @@
     {@render setupSliderRow(
       'scaleLines',
       settings.scaleLines,
-      `Scale lines: ${Math.round(settings.scaleLines * 100)}%`,
+      `Fret guides: ${Math.round(settings.scaleLines * 100)}%`,
     )}
 
     {@render setupSliderRow(

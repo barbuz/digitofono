@@ -65,16 +65,18 @@ verified on a real device.
   opacity are setup parameters, not axis targets: keep them out of
   `SHORT_AXIS_IDS`, apply master volume from stored settings in
   `Player.applySettings`, read snap strength from stored settings on every touch,
-  and always read octave span and scale-line opacity from stored settings in
+  and always read octave span and fret-guide opacity from stored settings in
   `PlaySurface`. `snapBands` in `mapping/scaleLines.ts` returns the locked region
-  around each fret so `PlaySurface` can draw the semi-transparent snap background;
-  its width must stay tied to the lock radius in `positionToSnappedMidi`. At full
-  snap the bands meet and cover the surface, so `PlaySurface` also draws a soft
-  line at each midpoint between neighbouring frets to keep the zones distinct.
-  The lane,
-  snap bands and guide lines are cached in an offscreen canvas and only rebuilt
-  when setup, theme, song or surface size changes; keep per-frame work to the
-  dynamic glows, ripples and mic marker. A stored
+  around each fret, including its `isTonic` flag, so `PlaySurface` can draw the
+  semi-transparent snap background; its width must stay tied to the lock radius
+  in `positionToSnappedMidi`. Any snap strength replaces the centre fret lines
+  with those bands, and tonic bands use a stronger shade so the key notes stay
+  bold. Only snap strength 0 draws the centre lines. At full snap the bands meet
+  and cover the surface, so `PlaySurface` also draws a soft line at each midpoint
+  between neighbouring frets to keep the zones distinct. The lane, snap bands and
+  guide lines are cached in an offscreen canvas and only rebuilt when setup,
+  theme, song or surface size changes; keep per-frame work to the dynamic glows,
+  ripples and mic marker. A stored
   `shortAxis` that names a removed target (such as the old `snapStrength`
   option) is sanitised back to the default when settings load.
   Do not reintroduce a fixed four-value union.

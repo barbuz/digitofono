@@ -139,12 +139,14 @@
     const lines = scaleLines(activeRange, activeScale, activeTonic);
     const bands = snapBands(lines, activeRange, settings.snapStrength);
     if (bands.length > 0) {
-      c.fillStyle = rgba(palette.accent, 0.16 * settings.scaleLines);
       const extent = vertical ? height : width;
+      const baseAlpha = 0.16 * settings.scaleLines;
+      const tonicAlpha = 0.32 * settings.scaleLines;
       for (const band of bands) {
         const above = band.upper * extent;
         const below = band.lower * extent;
         if (above + below <= 0) continue;
+        c.fillStyle = rgba(palette.accent, band.isTonic ? tonicAlpha : baseAlpha);
         if (vertical) {
           const py = (1 - band.pos) * height;
           c.fillRect(0, py - above, width, above + below);
@@ -176,23 +178,27 @@
       c.stroke();
     }
 
-    c.lineWidth = 1 * dpr;
-    for (const line of lines) {
-      const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);
-      c.strokeStyle = line.isTonic
-        ? rgba(palette.text, alpha)
-        : rgba(palette.muted, alpha * 0.7);
-      c.beginPath();
-      if (vertical) {
-        const py = (1 - line.pos) * height;
-        c.moveTo(0, py);
-        c.lineTo(width, py);
-      } else {
-        const px = (1 - line.pos) * width;
-        c.moveTo(px, 0);
-        c.lineTo(px, height);
+    // With snapping off there are no bands, so the centre lines are the only
+    // guide. Any snap strength draws the locked regions instead.
+    if (settings.snapStrength <= 0.001) {
+      c.lineWidth = 1 * dpr;
+      for (const line of lines) {
+        const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);
+        c.strokeStyle = line.isTonic
+          ? rgba(palette.text, alpha)
+          : rgba(palette.muted, alpha * 0.7);
+        c.beginPath();
+        if (vertical) {
+          const py = (1 - line.pos) * height;
+          c.moveTo(0, py);
+          c.lineTo(width, py);
+        } else {
+          const px = (1 - line.pos) * width;
+          c.moveTo(px, 0);
+          c.lineTo(px, height);
+        }
+        c.stroke();
       }
-      c.stroke();
     }
   }
 

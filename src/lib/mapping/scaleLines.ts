@@ -55,6 +55,8 @@ export interface SnapBand {
   lower: number;
   /** Fraction of the long axis covered above this note, 0..1. */
   upper: number;
+  /** True for the tonic of each octave, so its band can be drawn stronger. */
+  isTonic: boolean;
 }
 
 /**
@@ -85,6 +87,7 @@ export function snapBands(
       pos: line.pos,
       lower: (strength * gapBelow) / 2 / semitoneSpan,
       upper: (strength * gapAbove) / 2 / semitoneSpan,
+      isTonic: line.isTonic,
     };
   });
 }

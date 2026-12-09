@@ -317,10 +317,10 @@ export const SETUP_TARGETS: Record<SetupSliderId, SetupTarget> = {
   scaleLines: {
     id: 'scaleLines',
     field: 'scaleLines',
-    label: 'Scale lines',
+    label: 'Fret guides',
     description:
-      'Opacity of the guide lines at each scale step, 0 to 100%. 0 hides them; purely visual.',
-    hint: 'guide lines at each scale step; 0 hides them',
+      'Opacity of the fret guides, 0 to 100%. With snap on, the guide is the shaded snap band; at snap 0 it is the centre line. 0 hides it; purely visual.',
+    hint: 'shaded snap bands, or centre lines when snap is 0; 0 hides them',
     min: 0,
     max: 1,
     step: 0.05,
