@@ -2,7 +2,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { Player, type ActiveTouch, type SurfaceGeometry } from '../input/player';
   import { MicListener } from '../input/mic';
-  import { scaleLines } from '../mapping/scaleLines';
+  import { scaleLines, snapBands } from '../mapping/scaleLines';
   import { midiToPosition, midiToNoteName } from '../mapping/pitch';
   import type { ScaleSpec } from '../mapping/scales';
   import type { Settings } from '../state/schema';
@@ -41,6 +41,9 @@
   let dpr = 1;
   let reducedMotion = false;
   let unsubTheme: (() => void) | undefined;
+  let staticCanvas: HTMLCanvasElement | null = null;
+  let staticCtx: CanvasRenderingContext2D | null = null;
+  let staticDirty = true;
 
   type Rgb = [number, number, number];
   let palette = {
@@ -78,6 +81,13 @@
       : { baseMidi: settings.baseMidi, octaveSpan: settings.octaveSpan },
   );
 
+  /**
+   * The pitch class drawn as the tonic. A song brings its own key, which is
+   * independent of the range's lowest note, so its home note gets the strong
+   * marks instead of whatever happens to sit at the bottom of the surface.
+   */
+  const activeTonic = $derived(song ? song.tonic : null);
+
   function measure(): void {
     const rect = container.getBoundingClientRect();
     const longIsVertical = rect.height >= rect.width;
@@ -93,54 +103,120 @@
     canvas.height = Math.round(rect.height * dpr);
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
+    staticDirty = true;
+  }
+
+  function ensureStaticCanvas(): void {
+    if (!staticCanvas) {
+      staticCanvas = document.createElement('canvas');
+      staticCtx = staticCanvas.getContext('2d');
+    }
+    if (staticCanvas.width !== canvas.width || staticCanvas.height !== canvas.height) {
+      staticCanvas.width = canvas.width;
+      staticCanvas.height = canvas.height;
+      staticDirty = true;
+    }
+  }
+
+  /** Lane, snap bands and guide lines only change with setup, theme or size. */
+  function drawStatic(c: CanvasRenderingContext2D, width: number, height: number): void {
+    const vertical = geometry.longIsVertical;
+    const laneThickness = 2 * dpr;
+    const lane = vertical
+      ? c.createLinearGradient(0, height, 0, 0)
+      : c.createLinearGradient(0, 0, width, 0);
+    lane.addColorStop(0, rgba(palette.accent, 0.05));
+    lane.addColorStop(1, rgba(palette.accent, 0.18));
+    c.fillStyle = lane;
+    if (vertical) {
+      c.fillRect(0, 0, laneThickness, height);
+    } else {
+      c.fillRect(0, height - laneThickness, width, laneThickness);
+    }
+
+    if (settings.scaleLines <= 0.01) return;
+
+    const lines = scaleLines(activeRange, activeScale, activeTonic);
+    const bands = snapBands(lines, activeRange, settings.snapStrength);
+    if (bands.length > 0) {
+      const extent = vertical ? height : width;
+      const baseAlpha = 0.16 * settings.scaleLines;
+      const tonicAlpha = 0.32 * settings.scaleLines;
+      for (const band of bands) {
+        const above = band.upper * extent;
+        const below = band.lower * extent;
+        if (above + below <= 0) continue;
+        c.fillStyle = rgba(palette.accent, band.isTonic ? tonicAlpha : baseAlpha);
+        if (vertical) {
+          const py = (1 - band.pos) * height;
+          c.fillRect(0, py - above, width, above + below);
+        } else {
+          const px = (1 - band.pos) * width;
+          c.fillRect(px - above, 0, above + below, height);
+        }
+      }
+    }
+
+    // At full snap the bands meet and the surface becomes one flat shade. Draw
+    // the midpoint between each pair of frets so the locked zones stay legible.
+    if (settings.snapStrength >= 0.999 && lines.length > 1) {
+      c.lineWidth = 1 * dpr;
+      c.strokeStyle = rgba(palette.muted, 0.3 * settings.scaleLines);
+      c.beginPath();
+      for (let i = 0; i < lines.length - 1; i += 1) {
+        const mid = (lines[i].pos + lines[i + 1].pos) / 2;
+        if (vertical) {
+          const py = (1 - mid) * height;
+          c.moveTo(0, py);
+          c.lineTo(width, py);
+        } else {
+          const px = (1 - mid) * width;
+          c.moveTo(px, 0);
+          c.lineTo(px, height);
+        }
+      }
+      c.stroke();
+    }
+
+    // With snapping off there are no bands, so the centre lines are the only
+    // guide. Any snap strength draws the locked regions instead.
+    if (settings.snapStrength <= 0.001) {
+      c.lineWidth = 1 * dpr;
+      for (const line of lines) {
+        const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);
+        c.strokeStyle = line.isTonic
+          ? rgba(palette.text, alpha)
+          : rgba(palette.muted, alpha * 0.7);
+        c.beginPath();
+        if (vertical) {
+          const py = (1 - line.pos) * height;
+          c.moveTo(0, py);
+          c.lineTo(width, py);
+        } else {
+          const px = (1 - line.pos) * width;
+          c.moveTo(px, 0);
+          c.lineTo(px, height);
+        }
+        c.stroke();
+      }
+    }
   }
 
   function render(now: number): void {
     rafId = requestAnimationFrame(render);
     if (!ctx) return;
     const { width, height } = canvas;
+    const vertical = geometry.longIsVertical;
+
+    ensureStaticCanvas();
+    if (staticDirty && staticCtx) {
+      staticCtx.clearRect(0, 0, width, height);
+      drawStatic(staticCtx, width, height);
+      staticDirty = false;
+    }
 
     ctx.clearRect(0, 0, width, height);
-
-    // Pitch lane: a subtle gradient along the long axis as a playing reference.
-    const vertical = geometry.longIsVertical;
-    const laneThickness = 2 * dpr;
-    const gradient = vertical
-      ? ctx.createLinearGradient(0, height, 0, 0)
-      : ctx.createLinearGradient(0, 0, width, 0);
-    gradient.addColorStop(0, rgba(palette.accent, 0.05));
-    gradient.addColorStop(1, rgba(palette.accent, 0.18));
-
-    ctx.fillStyle = gradient;
-    if (vertical) {
-      ctx.fillRect(0, 0, laneThickness, height);
-    } else {
-      ctx.fillRect(0, height - laneThickness, width, laneThickness);
-    }
-
-    // Scale guide lines: one per step of the current scale, so the player can
-    // see where the notes are. Opacity 0 hides them entirely.
-    if (settings.scaleLines > 0.01) {
-      const lines = scaleLines(activeRange, activeScale);
-      ctx.lineWidth = 1 * dpr;
-      for (const line of lines) {
-        const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);
-        ctx.strokeStyle = line.isTonic
-          ? rgba(palette.text, alpha)
-          : rgba(palette.muted, alpha * 0.7);
-        ctx.beginPath();
-        if (vertical) {
-          const py = (1 - line.pos) * height;
-          ctx.moveTo(0, py);
-          ctx.lineTo(width, py);
-        } else {
-          const px = (1 - line.pos) * width;
-          ctx.moveTo(px, 0);
-          ctx.lineTo(px, height);
-        }
-        ctx.stroke();
-      }
-    }
+    if (staticCanvas) ctx.drawImage(staticCanvas, 0, 0);
 
     // Heard pitch: a brighter marker at the pitch coming from the microphone,
     // using the same long-axis mapping as the guide lines so it lines up with
@@ -223,6 +299,7 @@
         text: readRgb('--text', palette.text),
         muted: readRgb('--muted', palette.muted),
       };
+      staticDirty = true;
     };
     unsubTheme = theme.subscribe(refreshPalette);
     measure();
@@ -269,6 +346,16 @@
   // A learned scale replaces the built-in one until it is cleared.
   $effect(() => {
     player?.updateSongScale(song ? song.pitchClasses : null);
+  });
+
+  // The guide layer only needs redrawing when its inputs change, not every frame.
+  $effect(() => {
+    void activeScale;
+    void activeRange;
+    void activeTonic;
+    void settings.scaleLines;
+    void settings.snapStrength;
+    staticDirty = true;
   });
 
   // Follow the `listen` setting. The permission prompt is exactly why this is

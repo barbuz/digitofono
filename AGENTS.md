@@ -43,16 +43,17 @@ verified on a real device.
   forever.
 - Keep the default scale `chromatic` and the default short axis `harmony` unless
   the spec changes.
-- Every numeric performance slider is a short-axis target. `mapping/shortAxis.ts`
-  owns the list (`AXIS_TARGETS`), each target's range, slider step, linear/log
-  curve and tooltip description, and `resolveAxes` in `audio/params.ts` applies
-  the selected one while every other value stays stored. `SettingsPanel` reads
-  those extents from the target instead of repeating them at each call site.
-  Setup-only sliders live under **Global setup** and use `SETUP_TARGETS` for
-  their label, extent, step, hint and tooltip. Global setup is the first panel
-  section and holds scale, base note, song import, microphone listening and the
-  setup sliders; Tone starts with Harmony, the default axis, and Wave shape is
-  last. The four original ids (`timbre`,
+- Every numeric performance slider that can be swept by touch is a short-axis
+  target. `mapping/shortAxis.ts` owns the list (`AXIS_TARGETS`), each target's
+  range, slider step, linear/log curve and tooltip description, and
+  `resolveAxes` in `audio/params.ts` applies the selected one while every other
+  value stays stored. `SettingsPanel` reads those extents from the target instead
+  of repeating them at each call site. Setup-only sliders live under **Global
+  setup** and use `SETUP_TARGETS` for their label, extent, step, hint and
+  tooltip. Global setup is the first panel section and holds scale, base note,
+  song import, microphone listening and the setup sliders (octave span, master
+  volume, fret-guide opacity and snap strength); Tone starts with Harmony, the
+  default axis, and Wave shape is last. The four original ids (`timbre`,
   `harmonicMorph`, `harmony`, `volume`) are kept because they are persisted; the
   `volume` id means the per-note level (`voiceLevel`), not master volume.
   Envelope targets are sampled at note start (release at lift); sustain also
@@ -60,16 +61,31 @@ verified on a real device.
   returns cached wave pairs and `Voice.setWaves` swaps them under a held note.
   Harmonic morph belongs in the Wave shape group because it is the crossfade
   between the dark and bright tables. Global targets (reverb, ensemble, vibrato)
-  are last-touch-wins; `snapStrength` is applied per touch. Master volume, octave
-  span and scale-line opacity are setup parameters, not axis targets: keep them
-  out of `SHORT_AXIS_IDS`, apply master volume from stored settings in
-  `Player.applySettings`, and always read octave span and scale-line opacity from
-  stored settings in `PlaySurface`. Do not reintroduce a fixed four-value union.
-- Changing a value in `DEFAULT_SETTINGS` only affects fresh installs. The store
-  merges `{ ...DEFAULT_SETTINGS, ...stored }`, so a saved blob wins. To push new
-  defaults to existing devices, bump `SETTINGS_VERSION` (the storage key derives
-  from it, so a bump starts a clean key). `settings.test.ts` pins this and fails
-  if the version is not bumped.
+  are last-touch-wins. Snap strength, master volume, octave span and fret-guide
+  opacity are setup parameters, not axis targets: keep them out of
+  `SHORT_AXIS_IDS`, apply master volume from stored settings in
+  `Player.applySettings`, read snap strength from stored settings on every touch,
+  and always read octave span and fret-guide opacity from stored settings in
+  `PlaySurface`. `snapBands` in `mapping/scaleLines.ts` returns the locked region
+  around each fret, including its `isTonic` flag, so `PlaySurface` can draw the
+  semi-transparent snap background; its width must stay tied to the lock radius
+  in `positionToSnappedMidi`. Any snap strength replaces the centre fret lines
+  with those bands, and tonic bands use a stronger shade so the key notes stay
+  bold. Only snap strength 0 draws the centre lines. The default snap strength is
+  1, so a fresh install opens with the bands meeting; `PlaySurface` then draws a
+  soft line at each midpoint between neighbouring frets to keep the zones
+  distinct. The lane, snap bands and guide lines are cached in an offscreen canvas
+  and only rebuilt when setup, theme, song or surface size changes; keep per-frame
+  work to the dynamic glows, ripples and mic marker. Do not reintroduce a fixed
+  four-value union.
+- The settings loader reads the current key, or else the newest older
+  `digitofono.settings.vN` key, merges it over `DEFAULT_SETTINGS` so missing
+  fields get defaults, writes the result under the current key and removes the
+  old one. It does not hydrate tone fields from the preset id. The only value it
+  repairs is `shortAxis`: a persisted id that no longer names a target falls back
+  to `DEFAULT_SHORT_AXIS`, and `resolveAxes` applies the same fallback as a
+  safety net. Adding a new field needs no version bump; changing an existing
+  default or removing/renaming a persisted field does.
 - The harmonizer (`mapping/harmony.ts`) is both a *short-axis option* and a stored
   tone value, not a separate mode: at `shortPos = 0` on the axis it sounds the
   bare note, and every harmony note starts
@@ -103,19 +119,13 @@ verified on a real device.
 - User presets live in `state/userPresets.ts` under
   `digitofono.userPresets.v1`, separate from the settings blob. They store a
   `ToneState` snapshot, never the short-axis assignment or global settings. Saving
-  a name that already exists updates that preset instead of duplicating it.
-- A settings blob that only has `preset` still needs its tone fields hydrated
-  from that preset (`PRESETS[parsed.preset].values`) before applying `...parsed`,
-  or a saved Bell silently loads warm's cutoff and morph.
+  a name that already exists updates that preset instead of duplicating it. Saved
+  presets fill missing tone fields from `DEFAULT_TONE`.
 - The harmony graph is built whenever the harmony axis is selected, even at
   `shortPos = 0` where every level is silent, so it can fade in as the finger
   moves. It is also built off-axis when a fixed harmony amount is > 0. Checking
   only "any level > 0" drops the axis-at-zero case and the chord can never fade
   in.
-- Adding a *new* field to `Settings` does not need a `SETTINGS_VERSION` bump: the
-  store merges `{ ...DEFAULT_SETTINGS, ...stored }`, so an older blob simply picks
-  up the new default. Bump the version only when an *existing* default changes and
-  a saved value would otherwise mask it (see the note above).
 - Polyphony is a fixed `MAX_VOICES` (10), not a setting. A phone registers fewer
   simultaneous touches than any sensible cap, so it bounds CPU rather than
   expressing a musical choice. Don't reintroduce a slider for it.
@@ -175,10 +185,14 @@ verified on a real device.
     breaks it deterministically.
   A learned scale is **session-only** and lives in `state/songScale.ts`, not in
   `Settings`: it is an experiment against one track, not a preference, and
-  keeping it out is why this needed no `SETTINGS_VERSION` bump. `Player`
+  keeping it out means the song-scale feature never touches the settings schema.
+  `Player`
   overrides `settings.scale` through `updateSongScale`, and `PlaySurface` draws
-  both the guide lines and the axis span from the song when one is loaded. Never
-  route the analysed file to `destination` - it is analysed, never played.
+  both the guide lines and the axis span from the song when one is loaded. The
+  strong guide marks come from `song.tonic` via `scaleLines`'s optional tonic
+  argument, not from `baseMidi`: the range is fitted to the song's register, so
+  its lowest note is usually not the key's home note. Never route the analysed
+  file to `destination` - it is analysed, never played.
   - `MAX_ANALYSIS_SECONDS = 90` is **load-bearing, not a shortcut**. Measured
     against five tracks with verified keys (see
     `/workspace/tools/song-analysis/README.md`), the first 90 s scores 4/5,

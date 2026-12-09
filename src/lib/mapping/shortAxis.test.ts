@@ -4,8 +4,10 @@ import {
   ATTACK_MIN,
   AXIS_TARGETS,
   axisValueForPosition,
+  DEFAULT_SHORT_AXIS,
   FILTER_Q_MAX,
   FILTER_Q_MIN,
+  isShortAxisId,
   RELEASE_MAX,
   RELEASE_MIN,
   SETUP_SLIDER_IDS,
@@ -129,9 +131,17 @@ describe('axisValueForPosition', () => {
 describe('short-axis target list', () => {
   it('keeps setup-only sliders out of the axis choices', () => {
     expect(SHORT_AXIS_IDS).not.toContain('masterVolume');
+    expect(SHORT_AXIS_IDS).not.toContain('snapStrength');
     for (const id of SETUP_SLIDER_IDS) {
       expect(SHORT_AXIS_IDS as string[]).not.toContain(id);
     }
+  });
+
+  it('recognises only current axis ids', () => {
+    for (const id of SHORT_AXIS_IDS) expect(isShortAxisId(id)).toBe(true);
+    expect(isShortAxisId(DEFAULT_SHORT_AXIS)).toBe(true);
+    expect(isShortAxisId('snapStrength')).toBe(false);
+    expect(isShortAxisId(undefined)).toBe(false);
   });
 
   it('declares a usable extent and help text for every axis target', () => {

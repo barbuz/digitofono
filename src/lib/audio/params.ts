@@ -1,6 +1,8 @@
 import {
   AXIS_TARGETS,
   axisValueForPosition,
+  DEFAULT_SHORT_AXIS,
+  isShortAxisId,
   shortAxisToCutoff,
   shortAxisToGain,
   shortAxisToMorph,
@@ -39,10 +41,11 @@ export interface AxisValues {
  * continuously variable sound. The remaining targets follow the finger live.
  */
 export function resolveAxes(settings: Settings, shortPos: number): AxisValues {
-  const target = AXIS_TARGETS[settings.shortAxis];
+  const shortAxis = isShortAxisId(settings.shortAxis) ? settings.shortAxis : DEFAULT_SHORT_AXIS;
+  const target = AXIS_TARGETS[shortAxis];
   const resolved = {
     ...settings,
-    [target.field]: axisValueForPosition(settings.shortAxis, shortPos),
+    [target.field]: axisValueForPosition(shortAxis, shortPos),
   } as Settings;
 
   const harmony =

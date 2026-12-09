@@ -4,8 +4,8 @@ import { clamp01 } from './pitch';
  * The numeric performance sliders that can be the short-axis variable. The
  * first four are the tone controls that were always assignable; the rest extend
  * the same idea to the envelope, wave shape and global performance controls.
- * Setup-only sliders such as master volume, octave span and scale-line opacity
- * stay out.
+ * Setup-only sliders such as master volume, octave span, scale-line opacity and
+ * snap strength stay out.
  */
 export type ShortAxisId =
   | 'timbre'
@@ -21,7 +21,6 @@ export type ShortAxisId =
   | 'darkEven'
   | 'brightTilt'
   | 'brightEven'
-  | 'snapStrength'
   | 'reverb'
   | 'ensemble'
   | 'vibrato';
@@ -41,7 +40,6 @@ export type AxisField =
   | 'darkEven'
   | 'brightTilt'
   | 'brightEven'
-  | 'snapStrength'
   | 'reverbAmount'
   | 'ensemble'
   | 'vibrato';
@@ -74,11 +72,17 @@ export const SHORT_AXIS_IDS: ShortAxisId[] = [
   'darkEven',
   'brightTilt',
   'brightEven',
-  'snapStrength',
   'reverb',
   'ensemble',
   'vibrato',
 ];
+
+/** The axis used when a persisted id no longer names a target. */
+export const DEFAULT_SHORT_AXIS: ShortAxisId = 'harmony';
+
+export function isShortAxisId(value: unknown): value is ShortAxisId {
+  return typeof value === 'string' && (SHORT_AXIS_IDS as readonly string[]).includes(value);
+}
 
 export const FILTER_Q_MIN = 0.3;
 export const FILTER_Q_MAX = 3;
@@ -235,17 +239,6 @@ export const AXIS_TARGETS: Record<ShortAxisId, AxisTarget> = {
     curve: 'linear',
     step: 0.01,
   },
-  snapStrength: {
-    id: 'snapStrength',
-    label: 'Snap strength',
-    description:
-      'How strongly pitch locks to the scale. 0 is free glide; higher corrects small errors; 1 lands on scale degrees.',
-    field: 'snapStrength',
-    min: 0,
-    max: 1,
-    curve: 'linear',
-    step: 0.05,
-  },
   reverb: {
     id: 'reverb',
     label: 'Reverb',
@@ -281,12 +274,12 @@ export const AXIS_TARGETS: Record<ShortAxisId, AxisTarget> = {
   },
 };
 
-export type SetupSliderId = 'octaveSpan' | 'masterVolume' | 'scaleLines';
+export type SetupSliderId = 'octaveSpan' | 'masterVolume' | 'scaleLines' | 'snapStrength';
 
 export interface SetupTarget {
   id: SetupSliderId;
   /** `Settings` field written by this slider. */
-  field: 'octaveSpan' | 'volume' | 'scaleLines';
+  field: 'octaveSpan' | 'volume' | 'scaleLines' | 'snapStrength';
   label: string;
   /** Plain-language help shown in the settings tooltip. */
   description: string;
@@ -297,7 +290,12 @@ export interface SetupTarget {
   step: number;
 }
 
-export const SETUP_SLIDER_IDS: SetupSliderId[] = ['octaveSpan', 'masterVolume', 'scaleLines'];
+export const SETUP_SLIDER_IDS: SetupSliderId[] = [
+  'octaveSpan',
+  'masterVolume',
+  'scaleLines',
+  'snapStrength',
+];
 
 /** Sliders that configure the instrument rather than a performance parameter. */
 export const SETUP_TARGETS: Record<SetupSliderId, SetupTarget> = {
@@ -326,10 +324,21 @@ export const SETUP_TARGETS: Record<SetupSliderId, SetupTarget> = {
   scaleLines: {
     id: 'scaleLines',
     field: 'scaleLines',
-    label: 'Scale lines',
+    label: 'Fret guides',
     description:
-      'Opacity of the guide lines at each scale step, 0 to 100%. 0 hides them; purely visual.',
-    hint: 'guide lines at each scale step; 0 hides them',
+      'Opacity of the fret guides, 0 to 100%. With snap on, the guide is the shaded snap band; at snap 0 it is the centre line. 0 hides it; purely visual.',
+    hint: 'shaded snap bands, or centre lines when snap is 0; 0 hides them',
+    min: 0,
+    max: 1,
+    step: 0.05,
+  },
+  snapStrength: {
+    id: 'snapStrength',
+    field: 'snapStrength',
+    label: 'Snap strength',
+    description:
+      'How strongly pitch locks to the scale. 0 is free glide; higher corrects small errors; 1 lands on scale degrees.',
+    hint: '0 = free glide; higher corrects small errors, still free between notes',
     min: 0,
     max: 1,
     step: 0.05,

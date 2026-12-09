@@ -87,6 +87,11 @@ describe('resolveAxes', () => {
       expect(axes.harmony.every((gain) => gain === 0)).toBe(true);
     }
   });
+
+  it('falls back to the default axis for an unknown id', () => {
+    const settings = settingsWith({ shortAxis: 'gone' as Settings['shortAxis'] });
+    expect(resolveAxes(settings, 1).harmony).toEqual([1, 1, 1]);
+  });
 });
 
 describe('resolveAxes generalized targets', () => {

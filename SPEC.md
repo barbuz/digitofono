@@ -37,7 +37,7 @@ iOS parity (Android + desktop browsers first; iOS is a stretch target).
 |---|----------|--------|
 | 1 | Interaction model | **Both**: quick tap = plucked note; press-and-hold = sustained gliding tone |
 | 2 | Pitch quantization | **Soft snap to scale**, strength adjustable 0.0–1.0 (0 = fully free glide) |
-| 3 | Short axis | **User-selectable** between every numeric performance slider: the tone controls, envelope, wave shape, and snap strength, reverb, ensemble and vibrato. Master volume, octave span and scale-line opacity are setup-only, not axis targets |
+| 3 | Short axis | **User-selectable** between every numeric performance slider: the tone controls, envelope, wave shape, reverb, ensemble and vibrato. Master volume, octave span, snap strength and fret-guide opacity are setup-only, not axis targets |
 | 4 | Primary target | **Android Chrome** first; desktop browsers for development |
 | 5 | Visuals | Near-blank + **ripple/glow at each touch point** and a pitch indicator |
 | 6 | Rotation | **Locked at load** — no runtime orientation handling; **portrait** |
@@ -309,11 +309,11 @@ harmony amount, filter resonance or envelope can sit under a swept parameter.
 The first four mappings are the original tone controls (§7.1–7.4). The same
 mechanism also covers filter resonance, the envelope sliders, the wave-shape
 controls (harmonic morph plus the four table sliders), and the performance
-controls (snap strength, reverb, ensemble and vibrato). Master volume, octave
-span and scale-line opacity are setup parameters, not axis targets. Each target
-declares its own range, slider step and curve in `mapping/shortAxis.ts`; the
-settings panel reads those extents from the target rather than repeating them.
-Time targets sweep logarithmically, matching their sliders.
+controls (reverb, ensemble and vibrato). Master volume, octave span, snap
+strength and fret-guide opacity are setup parameters, not axis targets. Each
+target declares its own range, slider step and curve in `mapping/shortAxis.ts`;
+the settings panel reads those extents from the target rather than repeating
+them. Time targets sweep logarithmically, matching their sliders.
 
 Most targets follow the finger live. Attack, decay and sustain are sampled when
 the note starts (sustain can also be changed after the scheduled decay); release
@@ -421,9 +421,9 @@ swept timbre.
 - Harmony → stored chord amount, 0..1 (0 = bare note).
 - Note level → stored per-note level, 0..1 (separate from the master volume).
 - Filter resonance, envelope, and wave shape → their stored slider values.
-- Snap strength, reverb, ensemble and vibrato → their stored slider values.
-- Master volume, octave span and scale-line opacity → setup-only; always use
-  their stored values and cannot be assigned to the axis.
+- Reverb, ensemble and vibrato → their stored slider values.
+- Master volume, octave span, snap strength and fret-guide opacity → setup-only;
+  always use their stored values and cannot be assigned to the axis.
 
 Editing any tone value (anything in `ToneState`) sets the preset selection to
 `custom`. Global performance values are not part of a preset snapshot.
@@ -558,7 +558,7 @@ interface Settings extends ToneState {
   baseMidi: number;        // default 48
   octaveSpan: number;      // default 3
   scale: Scale;            // default 'chromatic'
-  snapStrength: number;    // 0..1, default 0.2
+  snapStrength: number;    // 0..1, default 1
   shortAxis: ShortAxis;    // default 'harmony'
   harmonyVoicing: HarmonyVoicing;
   volume: number;          // master 0..1, default 0.8; setup-only
@@ -587,10 +587,10 @@ Built-in presets: `warm` (default, warm/glassy), `hollow` (clarinet-ish),
 
 Settings panel: preset dropdown (built-ins plus saved presets, with a custom-save
 field), then **Global setup** first: scale, base note, song scale import,
-microphone listening, octave span, master volume and scale-line opacity. The
-tone rows follow, with Harmony (chord) first and the default short axis. Filter
-resonance, the envelope sliders, and the performance controls (snap strength,
-reverb, ensemble, vibrato) come next. Wave shape is the last section: harmonic
+microphone listening, octave span, master volume, fret-guide opacity and snap
+strength. The tone rows follow, with Harmony (chord) first and the default short
+axis. Filter resonance, the envelope sliders, and the performance controls
+(reverb, ensemble, vibrato) come next. Wave shape is the last section: harmonic
 morph plus the dark/bright table sliders. Every parameter has an info button that
 reveals a plain-language description.
 
@@ -620,10 +620,14 @@ Pure-function coverage is where real bugs hide:
 - `params.ts`: stored values for non-axis parameters; the selected axis overrides
   only its own value; fixed harmony produces chord gains; filter, envelope, wave
   shape, pitch and global targets resolve from the axis.
-- Settings persistence: blobs that only carry a preset hydrate tone values from it;
-  editing a tone value sets the preset to `custom`; applying a preset copies every
-  tone value.
-- User presets: save, rename-by-name update, delete, and reload from storage.
+- Settings persistence: the current key is loaded, or the newest older version
+  key is migrated, merged over the defaults so missing fields are filled, saved
+  under the current key and removed from the old one. A persisted axis id that
+  no longer names a target falls back to `DEFAULT_SHORT_AXIS`; preset-only blobs
+  are not hydrated. Editing a tone value sets the preset to `custom`; applying a
+  preset copies every tone value.
+- User presets: save, rename-by-name update, delete, and reload from storage,
+  filling missing tone fields from `DEFAULT_TONE`.
 
 ### 12.2 Manual device checklist (Phase 0+)
 
