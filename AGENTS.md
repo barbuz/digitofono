@@ -67,8 +67,11 @@ verified on a real device.
   `Player.applySettings`, read snap strength from stored settings on every touch,
   and always read octave span and scale-line opacity from stored settings in
   `PlaySurface`. `snapBands` in `mapping/scaleLines.ts` returns the locked region
-  around each fret so `PlaySurface` can draw the fading snap background; its
-  width must stay tied to the lock radius in `positionToSnappedMidi`. A stored
+  around each fret so `PlaySurface` can draw the semi-transparent snap background;
+  its width must stay tied to the lock radius in `positionToSnappedMidi`. The lane,
+  snap bands and guide lines are cached in an offscreen canvas and only rebuilt
+  when setup, theme, song or surface size changes; keep per-frame work to the
+  dynamic glows, ripples and mic marker. A stored
   `shortAxis` that names a removed target (such as the old `snapStrength`
   option) is sanitised back to the default when settings load.
   Do not reintroduce a fixed four-value union.
