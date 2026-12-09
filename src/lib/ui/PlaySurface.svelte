@@ -155,6 +155,27 @@
       }
     }
 
+    // At full snap the bands meet and the surface becomes one flat shade. Draw
+    // the midpoint between each pair of frets so the locked zones stay legible.
+    if (settings.snapStrength >= 0.999 && lines.length > 1) {
+      c.lineWidth = 1 * dpr;
+      c.strokeStyle = rgba(palette.muted, 0.3 * settings.scaleLines);
+      c.beginPath();
+      for (let i = 0; i < lines.length - 1; i += 1) {
+        const mid = (lines[i].pos + lines[i + 1].pos) / 2;
+        if (vertical) {
+          const py = (1 - mid) * height;
+          c.moveTo(0, py);
+          c.lineTo(width, py);
+        } else {
+          const px = (1 - mid) * width;
+          c.moveTo(px, 0);
+          c.lineTo(px, height);
+        }
+      }
+      c.stroke();
+    }
+
     c.lineWidth = 1 * dpr;
     for (const line of lines) {
       const alpha = settings.scaleLines * (line.isTonic ? 1 : 0.6);

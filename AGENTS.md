@@ -68,7 +68,10 @@ verified on a real device.
   and always read octave span and scale-line opacity from stored settings in
   `PlaySurface`. `snapBands` in `mapping/scaleLines.ts` returns the locked region
   around each fret so `PlaySurface` can draw the semi-transparent snap background;
-  its width must stay tied to the lock radius in `positionToSnappedMidi`. The lane,
+  its width must stay tied to the lock radius in `positionToSnappedMidi`. At full
+  snap the bands meet and cover the surface, so `PlaySurface` also draws a soft
+  line at each midpoint between neighbouring frets to keep the zones distinct.
+  The lane,
   snap bands and guide lines are cached in an offscreen canvas and only rebuilt
   when setup, theme, song or surface size changes; keep per-frame work to the
   dynamic glows, ripples and mic marker. A stored
