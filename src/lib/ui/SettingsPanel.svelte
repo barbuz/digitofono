@@ -34,14 +34,13 @@
   import { clearSongScale, setSongScale } from '../state/songScale';
   import { SongAnalyser } from '../input/songFile';
   import AppMark from './AppMark.svelte';
+  import BARBUZ_LOCKUP from './barbuz-lockup.svg?raw';
   import ThemeToggle from './ThemeToggle.svelte';
   import { BUILD_INFO, formatBuildLabel } from '../version';
   import type { Settings, ToneState } from '../state/schema';
   import type { ScaleId } from '../mapping/scales';
   import type { HarmonyVoicing } from '../mapping/harmony';
   import type { SongScale } from '../mapping/songScale';
-
-  const barbuzMark = `${import.meta.env.BASE_URL}barbuz-mark.svg`;
 
   let {
     settings,
@@ -704,8 +703,8 @@
       </div>
       <p class="about-links">
         <a class="about-barbuz" href="https://barbuz.github.io" aria-label="made by barbuz">
-          <img class="about-barbuz-mark" src={barbuzMark} alt="" />
-          <span>made by <strong>barbuz</strong></span>
+          <span>made by</span>
+          <span class="about-barbuz-lockup" aria-hidden="true">{@html BARBUZ_LOCKUP}</span>
         </a>
         <span aria-hidden="true">·</span>
         <a href="https://github.com/barbuz/digitofono">source <span aria-hidden="true">↗</span></a>
@@ -1150,7 +1149,7 @@
   .about-links {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: baseline;
     gap: 0.35rem;
     margin: 0;
     font-family: var(--font-mono);
@@ -1170,23 +1169,25 @@
 
   .about-barbuz {
     display: inline-flex;
+    align-items: baseline;
+    gap: 0.45rem;
+  }
+
+  .about-barbuz-lockup {
+    display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-  }
-
-  .about-barbuz-mark {
-    height: 1.05em;
-    width: auto;
-    display: block;
-  }
-
-  .about-barbuz strong {
     color: var(--text);
-    font-weight: 600;
   }
 
-  .about-barbuz:hover strong {
-    color: inherit;
+  .about-barbuz-lockup :global(svg) {
+    display: block;
+    width: auto;
+    height: 20px;
+    transform: translateY(calc(20px * 0.0686));
+  }
+
+  .about-barbuz:hover .about-barbuz-lockup {
+    color: var(--accent);
   }
 
   .build {
