@@ -283,9 +283,11 @@ verified on a real device.
   (McLeod NSDF pitch detection; framework-free and unit-tested with generated
   sines). The browser plumbing is `input/mic.ts` (a Svelte-free class mirroring
   `Player`: `getUserMedia` → `AnalyserNode` → `detectPitch` per rAF, with a short
-  hold so brief dropouts don't flicker the marker). `PlaySurface.svelte` draws the
-  heard pitch with the same `midiToPosition` mapping as the scale lines. Two rules
-  matter: the mic stream is connected to the analyser **only**, never to
+  hold so brief dropouts don't flicker the marker). `PlaySurface.svelte` maps the
+  heard pitch with the same `midiToPosition` mapping as the scale lines; if it
+  lands inside a snap band (`snapBandAt`), it tints that band with the warning
+  colour instead of drawing a line, and draws the line only between bands. Two
+  rules matter: the mic stream is connected to the analyser **only**, never to
   `destination` (routing it to output would feed back through the phone speaker);
   and `listen` must stay opt-in, never part of the first-gesture path, because
   `getUserMedia` requires a permission prompt and would break the

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scaleLines, snapBands } from './scaleLines';
+import { scaleLines, snapBandAt, snapBands } from './scaleLines';
 import { positionToMidi, type PitchRange } from './pitch';
 import { isInScale } from './scales';
 
@@ -144,5 +144,32 @@ describe('snapBands', () => {
   it('keeps the tonic flag so tonic bands can be drawn stronger', () => {
     const full = snapBands(lines, { baseMidi: 60, octaveSpan: 1 }, 1);
     expect(full.map((band) => band.isTonic)).toEqual(lines.map((line) => line.isTonic));
+  });
+});
+
+describe('snapBandAt', () => {
+  const range: PitchRange = { baseMidi: 60, octaveSpan: 1 };
+  const lines = scaleLines(range, 'major');
+
+  it('returns the band containing the position', () => {
+    const bands = snapBands(lines, range, 0.5);
+    expect(snapBandAt(bands, bands[0].pos)?.midi).toBe(bands[0].midi);
+  });
+
+  it('returns null between bands at partial snap', () => {
+    const bands = snapBands(lines, range, 0.5);
+    const midpoint = (bands[0].pos + bands[1].pos) / 2;
+    expect(snapBandAt(bands, midpoint)).toBeNull();
+  });
+
+  it('returns null when there are no bands', () => {
+    expect(snapBandAt([], 0.5)).toBeNull();
+  });
+
+  it('picks a band at the meeting point of full-snap neighbours', () => {
+    const bands = snapBands(lines, range, 1);
+    const midpoint = (bands[0].pos + bands[1].pos) / 2;
+    const band = snapBandAt(bands, midpoint);
+    expect([bands[0].midi, bands[1].midi]).toContain(band?.midi);
   });
 });
