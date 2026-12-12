@@ -64,7 +64,7 @@ The screen is treated as a 2D control surface:
 | Gesture | Behaviour |
 |---------|-----------|
 | **Tap** (press + lift under `TAP_MS`, ~180 ms) | Fire a short **plucked note** at the tap position; envelope runs to completion independent of finger |
-| **Hold / drag** (press and keep down, move) | Start a **sustained voice**; pitch (and short-axis parameter) glide continuously as the finger moves; sound stops on lift |
+| **Hold / drag** (press and keep down, move) | Start a **sustained voice**; pitch (and short-axis parameter) glide continuously as the finger moves, including through the pitches between frets when the tap was snapped; sound stops on lift |
 | **Multi-touch** | One voice per active pointer (polyphony), independent per finger |
 | **Lift / cancel** | Release the voice with the release stage of the envelope |
 
@@ -173,6 +173,11 @@ Properties to guarantee (unit-tested):
 - The correction never overshoots the degree it pulls toward.
 - Below full strength, every pitch between two degrees remains reachable.
 
+Soft snap is an **onset** mapping: it decides the note a tap sounds. Once a note
+is held, dragging uses `bendMidi` (§5.4), so the pitch can move through the
+continuum between frets even at full snap. Snap makes notes easy to hit; the
+drag makes them bend.
+
 ### 5.3 Scales
 
 **v1 ships `chromatic` only**, and it is the **default**. With chromatic, snapping
@@ -184,11 +189,33 @@ so additional scales are a data change, not a code change. Candidate scales for 
 later release: Major, Natural Minor, Harmonic Minor, Major Pentatonic, Minor
 Pentatonic, Blues, Dorian, Mixolydian, Lydian, Phrygian, Whole-tone.
 
-### 5.4 Glide
+### 5.4 Glide and bend
 
 Pitch changes are applied with `setTargetAtTime` (time constant ~0.012 s) so glides
 are smooth and click-free. A new tap sets frequency directly at note start (no
 glide from a previous note).
+
+Soft snap is applied only at note onset. If the drag used the same mapping, full
+snap would turn a slide into a staircase of semitones. Instead `bendMidi` carries
+the onset correction as an offset:
+
+```
+offset     = snappedMidi - rawMidiAtPress
+travel     = |rawMidi - rawMidiAtPress|
+width      = max(1.5 * |offset|, BEND_ELASTICITY_SEMITONES)
+t          = clamp01(travel / width)
+remaining  = 1 - smoothstep(t)          # smoothstep(t) = t²(3 - 2t)
+playedMidi = rawMidi + offset * remaining
+```
+
+At the press position `playedMidi` is exactly the snapped note that sounded, so
+the first movement cannot step onto the raw finger pitch. The correction fades
+with a smoothstep and the pitch becomes free glide after about a semitone of
+travel (`BEND_ELASTICITY_SEMITONES = 1`), so a long drag spans every pitch
+between the frets. The release width is at least 1.5× the correction because
+smoothstep peaks at a slope of 1.5; that keeps the mapping monotonic. The pitch
+may lead or lag the finger while the correction fades, but it never moves
+backwards.
 
 ---
 
@@ -606,7 +633,9 @@ Pure-function coverage is where real bugs hide:
 - `pitch.ts`: log mapping monotonicity; `snapStrength=0` identity;
   `snapStrength=1` lands exactly on scale degrees; the lock-and-release snap shape
   (small errors corrected, midpoint released, no overshoot, off-scale pitches
-  reachable below full strength); clamping at 0/1; octave span
+  reachable below full strength); `bendMidi` starts exactly on the snapped note,
+  is continuous and monotonic, reaches the raw pitch after the elasticity
+  distance, and yields pitches between snapped notes; clamping at 0/1; octave span
   math; tie-breaking determinism; frequency accuracy vs known MIDI values
   (A4=440, C4≈261.63).
 - `scales.ts`: each scale's pitch-class sets are correct.
@@ -637,6 +666,7 @@ Pure-function coverage is where real bugs hide:
 - [ ] Tap vs. hold both behave correctly at the boundary.
 - [ ] Multi-touch: 3–4 simultaneous fingers, independent pitches, no stuck notes.
 - [ ] Pitch is in tune with snapping on; glide is free with strength 0.
+- [ ] Dragging a held note bends it continuously even at snap strength 1, with no step at the first movement.
 - [ ] Short-axis switch changes the right parameter live.
 - [ ] Editing a tone slider changes the preset selector to Custom; saving it under a name and reselecting restores the values after a reload.
 - [ ] No page scroll/zoom/pull-to-refresh while playing.

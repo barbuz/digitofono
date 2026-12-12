@@ -7,6 +7,8 @@ import {
   midiToPosition,
   nearestInScale,
   positionToSnappedMidi,
+  bendMidi,
+  BEND_ELASTICITY_SEMITONES,
   type PitchRange,
 } from './pitch';
 import { SCALES, type ScaleId } from './scales';
@@ -120,6 +122,72 @@ describe('positionToSnappedMidi', () => {
     const snapped = positionToSnappedMidi(0.37, RANGE, 'major', 0.5);
     expect(Math.abs(snapped - nearest)).toBeLessThan(Math.abs(raw - nearest));
     expect(Math.sign(snapped - raw)).toBe(Math.sign(nearest - raw));
+  });
+});
+
+describe('bendMidi', () => {
+  it('is the raw pitch when the onset was not corrected', () => {
+    for (const raw of [59.5, 60, 60.25, 61.8]) {
+      expect(bendMidi(raw, 60, 60)).toBeCloseTo(raw, 12);
+    }
+  });
+
+  it('starts exactly on the note that sounded', () => {
+    // A tap at 60.4 snapped down to 60, and one at 59.7 snapped up to 60.
+    expect(bendMidi(60.4, 60.4, 60)).toBeCloseTo(60, 12);
+    expect(bendMidi(59.7, 59.7, 60)).toBeCloseTo(60, 12);
+  });
+
+  it('does not jump to the raw finger pitch on the first movement', () => {
+    for (const offset of [-0.4, -0.1, 0.1, 0.4]) {
+      const value = bendMidi(60.4 + Math.sign(offset) * 0.001, 60.4, 60.4 + offset);
+      expect(Math.abs(value - (60.4 + offset))).toBeLessThan(0.01);
+    }
+  });
+
+  it('is continuous across the press position', () => {
+    const anchorRaw = 60.4;
+    const anchorMidi = 60;
+    let previous = bendMidi(anchorRaw - 0.02, anchorRaw, anchorMidi);
+    for (let i = 1; i <= 400; i += 1) {
+      const raw = anchorRaw - 0.02 + i * 0.0001;
+      const value = bendMidi(raw, anchorRaw, anchorMidi);
+      expect(Math.abs(value - previous)).toBeLessThan(0.001);
+      previous = value;
+    }
+  });
+
+  it('releases to the raw pitch after the elasticity distance', () => {
+    for (const offset of [-0.5, -0.1, 0.2, 0.5, 1.5]) {
+      const anchorRaw = 60.4;
+      const anchorMidi = anchorRaw + offset;
+      const width = Math.max(1.5 * Math.abs(offset), BEND_ELASTICITY_SEMITONES);
+      for (const direction of [-1, 1]) {
+        const raw = anchorRaw + direction * width;
+        expect(bendMidi(raw, anchorRaw, anchorMidi)).toBeCloseTo(raw, 12);
+      }
+    }
+  });
+
+  it('stays monotonic for every direction of the snap correction', () => {
+    const anchorRaw = 60.4;
+    for (const offset of [-1.5, -0.4, -0.1, 0, 0.1, 0.4, 1.5]) {
+      let previous = -Infinity;
+      for (let i = -2000; i <= 2000; i += 1) {
+        const raw = anchorRaw + i * 0.001;
+        const value = bendMidi(raw, anchorRaw, anchorRaw + offset);
+        expect(value).toBeGreaterThanOrEqual(previous - 1e-12);
+        previous = value;
+      }
+    }
+  });
+
+  it('reaches pitches between the snapped notes instead of stepping', () => {
+    // Full snap on a chromatic scale: 60.4 sounds as 60. Moving the finger to
+    // the midpoint used to jump onto 61; it must now sit between the two.
+    const value = bendMidi(60.5, 60.4, 60);
+    expect(value).toBeGreaterThan(60);
+    expect(value).toBeLessThan(61);
   });
 });
 
