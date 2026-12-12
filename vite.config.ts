@@ -65,6 +65,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // og.png is read by link scrapers, never by the app; precaching it would
+        // install 55 KB onto every device for an image the page never requests.
+        globIgnores: ['**/og.png'],
       },
     }),
   ],
