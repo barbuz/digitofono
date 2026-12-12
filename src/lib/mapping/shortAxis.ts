@@ -337,8 +337,8 @@ export const SETUP_TARGETS: Record<SetupSliderId, SetupTarget> = {
     field: 'snapStrength',
     label: 'Snap strength',
     description:
-      'How strongly pitch locks to the scale. 0 is free glide; higher corrects small errors; 1 lands on scale degrees.',
-    hint: '0 = free glide; higher corrects small errors, still free between notes',
+      'How strongly a tap locks to the scale. 0 is free; higher corrects small errors; 1 lands on scale degrees. A held note still bends continuously as you drag.',
+    hint: 'how strongly a tap locks to the scale; held notes bend freely',
     min: 0,
     max: 1,
     step: 0.05,

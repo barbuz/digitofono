@@ -128,6 +128,51 @@ export function positionToSnappedMidi(
   return nearest + (midpoint - nearest) * t;
 }
 
+/**
+ * Finger travel, in semitones, over which the snap correction applied at note
+ * onset is released. A tap that was pulled onto a note starts exactly on that
+ * note; the correction then fades as the finger moves, so the first movement
+ * bends the pitch instead of stepping it onto the raw position.
+ */
+export const BEND_ELASTICITY_SEMITONES = 1;
+
+/**
+ * Continuous pitch for a held note whose onset was snapped.
+ *
+ * `rawMidi` is the unsnapped pitch under the finger now. `anchorRawMidi` and
+ * `anchorMidi` are the unsnapped and snapped pitches at the press; their
+ * difference is the correction the snap applied. That correction is carried
+ * along as an offset and released with a smoothstep over at least
+ * `elasticity` semitones of travel, so:
+ *
+ * - at the press position the result is exactly the note that sounded,
+ * - the result is continuous in `rawMidi` and starts moving at the finger's own
+ *   speed, so the first movement cannot step onto the raw pitch,
+ * - once the finger has travelled far enough the result is the raw pitch again,
+ *   which is what makes a long drag span every pitch between the frets.
+ *
+ * The release width is at least 1.5 times the correction because smoothstep
+ * peaks at a slope of 1.5 there; that keeps the mapping monotonic. The pitch
+ * may lag or lead the finger while the offset fades, but it never moves
+ * backwards.
+ */
+export function bendMidi(
+  rawMidi: number,
+  anchorRawMidi: number,
+  anchorMidi: number,
+  elasticity = BEND_ELASTICITY_SEMITONES,
+): number {
+  const offset = anchorMidi - anchorRawMidi;
+  if (offset === 0) return rawMidi;
+
+  const width = Math.max(1.5 * Math.abs(offset), elasticity);
+  if (!(width > 0)) return rawMidi;
+
+  const t = clamp01(Math.abs(rawMidi - anchorRawMidi) / width);
+  const remaining = 1 - t * t * (3 - 2 * t);
+  return rawMidi + offset * remaining;
+}
+
 /** Convenience: normalized position straight to frequency in Hz. */
 export function positionToFrequency(
   pos: number,
