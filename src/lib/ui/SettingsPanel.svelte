@@ -37,6 +37,7 @@
   import BARBUZ_LOCKUP from './barbuz-lockup.svg?raw';
   import ThemeToggle from './ThemeToggle.svelte';
   import { BUILD_INFO, formatBuildLabel } from '../version';
+  import { FEEDBACK_URL, writeFeedbackAttachment } from '../feedback';
   import type { Settings, ToneState } from '../state/schema';
   import type { ScaleId } from '../mapping/scales';
   import type { HarmonyVoicing } from '../mapping/harmony';
@@ -710,6 +711,8 @@
         <a href="https://github.com/barbuz/digitofono">source <span aria-hidden="true">↗</span></a>
         <span aria-hidden="true">·</span>
         <a href="https://donate.stripe.com/9B6eVd1madcF8Dt8yp1gs00">leave a tip <span aria-hidden="true">↗</span></a>
+        <span aria-hidden="true">·</span>
+        <a href={FEEDBACK_URL} onclick={() => writeFeedbackAttachment(song)}>feedback <span aria-hidden="true">↗</span></a>
       </p>
       <div class="build">
         <span>Build {formatBuildLabel(BUILD_INFO)}</span>
