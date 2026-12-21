@@ -355,3 +355,21 @@ verified on a real device.
 GitHub Pages project site: the Vite `base` must stay `/<repo>/` (currently
 `/digitofono/`), and the service worker scope and manifest `start_url` must match
 it. Breaking this makes the PWA fail to install silently.
+
+## Feedback
+
+The settings panel's about footer links to the hub's feedback page with
+`?app=digitofono` (`src/lib/feedback.ts`). The click also writes
+`localStorage['barbuz_feedback_attachment']` under the hub's key, carrying the
+build stamp and the settings that shaped the sound — the page cannot see what the
+instrument was set to, and "it plays the wrong note" is unanswerable without it.
+`buildInstrumentReport()` is the whole of that text: a one-shot snapshot, not a
+log, because the app keeps no log.
+
+Write on the click and never on load: a key written on every page load turns the
+feedback page into a silent collector. The app and the hub share
+`barbuz.github.io`, so the key survives the hop in production; a local dev server
+is a different origin, where the link still works but the page finds no details.
+The page shows the text, lets the reader drop it, and only a bug report carries
+it. Adding a field to the report means adding it here, and the hub's
+`docs/NEW-APP.md` → "Handing over a log" has the contract.
