@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Player, TAP_MS, type SurfaceGeometry } from './player';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { DEFAULT_SETTINGS, type Settings } from '../state/schema';
+import { midiToFrequency } from '../mapping/pitch';
 import {
   ATTACK_MAX,
   ATTACK_MIN,
@@ -20,6 +21,7 @@ import {
 class RecordingVoice {
   started = 0;
   lastFrequency = 0;
+  lastGlideFrequency = 0;
   releases: boolean[] = [];
   releaseTimes: (number | undefined)[] = [];
   lastFilterQ = 0;
@@ -52,7 +54,9 @@ class RecordingVoice {
     this.lastParams = params;
   }
 
-  glideFrequency(): void {}
+  glideFrequency(hz: number): void {
+    this.lastGlideFrequency = hz;
+  }
   setMorph(): void {}
   setHarmony(): void {}
   setCutoff(): void {}
@@ -189,6 +193,73 @@ describe('Player touch routing', () => {
       player.pointerMove(99, 100, 100);
       player.pointerUp(99);
     }).not.toThrow();
+  });
+});
+
+describe('Player pitch bend', () => {
+  const bendSettings: Settings = {
+    ...settings,
+    scale: 'chromatic',
+    snapStrength: 1,
+    shortAxis: 'timbre',
+  };
+
+  function makeBendPlayer() {
+    const engine = new RecordingEngine();
+    const player = new Player(bendSettings, geometry, {}, engine as unknown as AudioEngine);
+    return { engine, player };
+  }
+
+  /** Unsnapped MIDI under a vertical screen coordinate. */
+  function rawMidiAt(y: number): number {
+    const pitchPos = 1 - y / geometry.longLength;
+    return bendSettings.baseMidi + pitchPos * 12 * bendSettings.octaveSpan;
+  }
+
+  it('still starts on the snapped note, not the raw finger pitch', () => {
+    const { engine, player } = makeBendPlayer();
+    // y = 390 gives a raw pitch of 66.45, which full snap pulls down to 66.
+    player.pointerDown(1, 200, 390);
+    expect(engine.voices[0].lastFrequency).toBeCloseTo(midiToFrequency(66), 6);
+  });
+
+  it('bends from that note on the first movement instead of stepping to raw', () => {
+    const { engine, player } = makeBendPlayer();
+    player.pointerDown(1, 200, 390);
+    player.pointerMove(1, 200, 389.9);
+
+    const cents = 1200 * Math.log2(engine.voices[0].lastGlideFrequency / midiToFrequency(66));
+    // It moved, but only by a fraction of a cent. Using the raw position would
+    // have jumped ~45 cents; the old snapped mapping would have stayed at 66.
+    expect(cents).toBeGreaterThan(0);
+    expect(cents).toBeLessThan(2);
+  });
+
+  it('follows the finger freely once the elasticity has been used up', () => {
+    const { engine, player } = makeBendPlayer();
+    player.pointerDown(1, 200, 390);
+    player.pointerMove(1, 200, 300);
+
+    expect(engine.voices[0].lastGlideFrequency).toBeCloseTo(
+      midiToFrequency(rawMidiAt(300)),
+      6,
+    );
+  });
+
+  it('never steps between snapped notes while dragging', () => {
+    const { engine, player } = makeBendPlayer();
+    player.pointerDown(1, 200, 400);
+
+    let previous = engine.voices[0].lastFrequency;
+    for (let y = 399; y >= 300; y -= 1) {
+      player.pointerMove(1, 200, y);
+      const hz = engine.voices[0].lastGlideFrequency;
+      expect(hz).toBeGreaterThanOrEqual(previous - 1e-9);
+      // One pixel is ~0.045 semitone. A whole-semitone snap step would be
+      // ~5.9%, so anything near that is the old discrete behaviour.
+      expect(hz / previous).toBeLessThan(1.01);
+      previous = hz;
+    }
   });
 });
 

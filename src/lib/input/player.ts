@@ -1,7 +1,14 @@
 import { AudioEngine } from '../audio/AudioEngine';
 import { Voice } from '../audio/Voice';
 import { resolveAxes, type AxisValues } from '../audio/params';
-import { positionToSnappedMidi, midiToFrequency, midiToNoteName } from '../mapping/pitch';
+import {
+  bendMidi,
+  midiToFrequency,
+  midiToNoteName,
+  positionToMidi,
+  positionToSnappedMidi,
+  type PitchRange,
+} from '../mapping/pitch';
 import { harmonyMidiValues } from '../mapping/harmony';
 import { trackCutoffForPitch } from '../mapping/shortAxis';
 import type { ScaleSpec } from '../mapping/scales';
@@ -36,6 +43,12 @@ interface TouchState {
   y: number;
   released: boolean;
   axes: AxisValues;
+  /** Unsnapped pitch under the finger at the press. */
+  anchorRawMidi: number;
+  /** Snapped pitch that sounded at the press. */
+  anchorMidi: number;
+  /** Current continuous pitch, which may be bent away from the anchor. */
+  midi: number;
 }
 
 export interface PlayerEvents {
@@ -114,21 +127,23 @@ export class Player {
     return { pitchPos, shortPos };
   }
 
+  private get pitchRange(): PitchRange {
+    return { baseMidi: this.settings.baseMidi, octaveSpan: this.settings.octaveSpan };
+  }
+
+  /** The continuous pitch under the finger, before any snap. */
+  private rawMidiFor(pitchPos: number): number {
+    return positionToMidi(pitchPos, this.pitchRange);
+  }
+
+  /** The pitch a tap at `pitchPos` lands on after snapping. */
   private midiFor(pitchPos: number, axes: AxisValues): number {
     return positionToSnappedMidi(
       pitchPos,
-      { baseMidi: this.settings.baseMidi, octaveSpan: this.settings.octaveSpan },
+      this.pitchRange,
       this.activeScale,
       axes.snapStrength,
     );
-  }
-
-  private frequencyFor(pitchPos: number, axes: AxisValues): number {
-    return midiToFrequency(this.midiFor(pitchPos, axes));
-  }
-
-  private noteNameFor(pitchPos: number, axes: AxisValues): string {
-    return midiToNoteName(this.midiFor(pitchPos, axes));
   }
 
   /**
@@ -160,7 +175,9 @@ export class Player {
 
     const { pitchPos, shortPos } = this.toAxes(x, y);
     const axes = resolveAxes(this.settings, shortPos);
-    const frequency = this.frequencyFor(pitchPos, axes);
+    const rawMidi = this.rawMidiFor(pitchPos);
+    const midi = this.midiFor(pitchPos, axes);
+    const frequency = midiToFrequency(midi);
     const waves = this.engine.wavesFor(axes.waveShape);
 
     const voice = this.engine.allocate();
@@ -197,6 +214,9 @@ export class Player {
       y,
       released: false,
       axes,
+      anchorRawMidi: rawMidi,
+      anchorMidi: midi,
+      midi,
     });
 
     this.events.onRipple?.(x, y);
@@ -209,7 +229,12 @@ export class Player {
 
     const { pitchPos, shortPos } = this.toAxes(x, y);
     const axes = resolveAxes(this.settings, shortPos);
-    const frequency = this.frequencyFor(pitchPos, axes);
+    const rawMidi = this.rawMidiFor(pitchPos);
+    // The onset snap correction is carried as an offset that fades out as the
+    // finger travels, so the first movement bends from the note that sounded
+    // instead of stepping onto the raw finger pitch.
+    const midi = bendMidi(rawMidi, state.anchorRawMidi, state.anchorMidi);
+    const frequency = midiToFrequency(midi);
 
     state.voice.glideFrequency(frequency);
     state.voice.setMorph(axes.morph);
@@ -229,6 +254,7 @@ export class Player {
     state.x = x;
     state.y = y;
     state.axes = axes;
+    state.midi = midi;
     this.emit();
   }
 
@@ -252,7 +278,7 @@ export class Player {
         y: state.y,
         pitchPos: state.pitchPos,
         shortPos: state.shortPos,
-        noteName: this.noteNameFor(state.pitchPos, state.axes),
+        noteName: midiToNoteName(state.midi),
         held: performance.now() - state.startTime >= TAP_MS,
       });
     }

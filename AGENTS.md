@@ -78,6 +78,15 @@ verified on a real device.
   and only rebuilt when setup, theme, song or surface size changes; keep per-frame
   work to the dynamic glows, ripples and mic marker. Do not reintroduce a fixed
   four-value union.
+- Snap is an **onset** mapping, not a drag mapping. `positionToSnappedMidi`
+  decides the note a tap sounds; a held note is steered by `bendMidi` in
+  `mapping/pitch.ts`, which carries the onset correction as an offset and
+  releases it with a smoothstep over `BEND_ELASTICITY_SEMITONES` (1). The
+  release width is `max(1.5 * |offset|, elasticity)`, which keeps the mapping
+  monotonic. `Player` stores `anchorRawMidi`, `anchorMidi` and the current `midi`
+  per touch; never feed the raw position straight to `glideFrequency`, because
+  that steps the pitch by the snap correction on the first move. The displayed
+  note name follows the bent `midi`, not the snapped finger position.
 - The settings loader reads the current key, or else the newest older
   `digitofono.settings.vN` key, merges it over `DEFAULT_SETTINGS` so missing
   fields get defaults, writes the result under the current key and removes the
